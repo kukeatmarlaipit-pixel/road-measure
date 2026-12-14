@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#232527">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ตรวจวัดงานถนน</title>
+<meta name="claude:search" content="แอปบันทึกผลตรวจวัดงานถนน 4 หัวข้อ ได้แก่ การสะท้อนแสงของสีตีเส้น ค่า IRI ความแข็งแรงโครงสร้างชั้นทางด้วย FWD และความต้านทานการลื่นไถลด้วย British Pendulum ผู้ตรวจวัดเข้าระบบด้วยรหัส เลือกทริปและโครงการ กดเพิ่มจุดวัดแล้วถ่ายรูปหน้าจอเครื่องเพื่อให้ค่าขึ้นเอง นำเข้าไฟล์ CSV และดูผลผ่านหรือไม่ผ่าน ภาพรวม แผนที่ และรายงาน หน้าตาเป็นแอปมือถือโทนยางมะตอยกับเส้นจราจรสีเหลือง">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f3ef,#121314);--card:light-dark(#fff,#1d1f21);--ink:light-dark(#1b1c1d,#ecebe6);--mut:light-dark(#66686b,#9c9ea1);--line:light-dark(#dcdbd5,#33363a);--asph:#232527;--asph2:#34373a;--yel:#f2c230;--yelInk:#1b1c1d;--pass:light-dark(#18804a,#4cc47f);--fail:light-dark(#c4362b,#ff6d60);--oth:light-dark(#8a8c8f,#7d8083);--passBg:light-dark(#e3f4ea,#173326);--failBg:light-dark(#fbe6e3,#3a1c19);--warnBg:light-dark(#fff4cf,#3a3115)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'IBM Plex Sans Thai',system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0}button,input,select{font:inherit;color:inherit}
+input,select{font-size:16px;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
+button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:500}
+button.primary{background:var(--yel);color:var(--yelInk);border-color:var(--yel);font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+.scroll{overflow-x:auto}.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--asph);color:#f4f3ee;position:relative;padding:12px 0 22px}
+header::after{content:"";position:absolute;left:0;right:0;bottom:8px;height:4px;background:repeating-linear-gradient(90deg,var(--yel) 0 38px,transparent 38px 64px)}
+.hrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(22px,5vw,32px);font-weight:700}
+.who{font-size:14px;color:#c9cac5;display:flex;gap:8px;align-items:center}
+.who button{min-height:32px;padding:2px 10px;font-size:13px;background:transparent;color:#f4f3ee;border-color:#55585c}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr) auto;gap:8px;margin-top:10px}
+@media(max-width:600px){.pick{grid-template-columns:minmax(0,1fr) auto}.pick #pSel{grid-column:1/-1;grid-row:2}}
+.pick select{background:var(--asph2);border-color:#4a4d51;color:#f4f3ee}
+.pick button{background:var(--asph2);border-color:#4a4d51;color:#f4f3ee}
+.demo{background:var(--yel);color:var(--yelInk);font-size:13px;padding:6px 0}
+nav{position:sticky;top:0;z-index:500;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:6px;overflow-x:auto;padding-block:8px}
+nav button{flex:none;border:0;background:transparent;border-radius:999px;padding:8px 14px}
+nav button[aria-selected=true]{background:var(--asph);color:#fff}
+</style>
+<header>
+  <div class="wrap">
+    <div class="hrow">
+      <h1>ตรวจวัดงานถนน</h1>
+      <div class="who" id="who" hidden><span id="whoName"></span><button type="button" id="bLogout">ออกจากระบบ</button></div>
+    </div>
+    <div class="pick">
+      <select id="tSel" aria-label="เลือกทริป"></select>
+      <select id="pSel" aria-label="เลือกโครงการ"></select>
+      <button id="bPMore" type="button" aria-label="จัดการโครงการ">โครงการ ▾</button>
+    </div>
+  </div>
+</header>
+<div class="demo" id="inapp" hidden><div class="wrap" id="inappTxt"></div></div>
+<div class="demo" id="demo" hidden><div class="wrap">โหมดตัวอย่าง: ยังไม่ได้เชื่อมกับ Google Sheet ผลการวัดในหน้านี้เป็นข้อมูลสมมติ และค่าจากรูปเป็นค่าตัวอย่าง (การแยกสีเส้นจากรูปทำงานจริง)</div></div>
+<nav><div class="wrap" role="tablist" id="tabs">
+  <button role="tab" data-v="record" aria-selected="true">บันทึกค่า</button>
+  <button role="tab" data-v="import">นำเข้าไฟล์</button>
+  <button role="tab" data-v="dash">ภาพรวม</button>
+  <button role="tab" data-v="map">แผนที่</button>
+  <button role="tab" data-v="report">รายงาน</button>
+  <button role="tab" data-v="crit">เกณฑ์</button>
+</div></nav>
+
+<style>
+main{padding:18px 0 60px}.view[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:12px}
+.grid label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
+.grid .wide{grid-column:1/-1}.row{display:flex;gap:8px;align-items:center}.row button{flex:none}
+.topics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.topics button{text-align:start;padding:10px 14px;min-height:64px;border-radius:12px;display:flex;flex-direction:column;gap:2px}
+.topics button b{font-size:16px}.topics button span{font-size:13px;color:var(--mut)}
+.topics button[aria-pressed=true]{background:var(--asph);color:#fff;border-color:var(--asph);box-shadow:inset 0 -5px 0 var(--yel)}
+.topics button[aria-pressed=true] span{color:#c9cac5}
+.topics .s{display:none}
+@media(max-width:600px){.topics{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.topics button{min-height:48px;padding:6px 8px;align-items:center;justify-content:center;text-align:center}.topics button span,.topics .l{display:none}.topics .s{display:block;font-size:14px}}
+.seg{display:inline-flex;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg button{border:0;border-radius:0;min-width:96px}.seg button+button{border-inline-start:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--asph);color:#fff}
+.seg.color button[data-c="สีเหลือง"][aria-pressed=true]{background:var(--yel);color:var(--yelInk)}
+.seg.color button[data-c="สีขาว"][aria-pressed=true]{background:#fff;color:#1b1c1d;box-shadow:inset 0 0 0 2px var(--asph)}
+.verdict{margin:12px 0;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:15px}
+.verdict.pass{background:var(--passBg);color:var(--pass)}.verdict.fail{background:var(--failBg);color:var(--fail)}
+.verdict b{font-size:19px;margin-inline-end:8px}
+.hint{font-size:13px;color:var(--mut);margin:8px 0 0}
+.chip{display:inline-block;padding:1px 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
+.chip.pass{background:var(--passBg);color:var(--pass)}.chip.fail{background:var(--failBg);color:var(--fail)}.chip.oth{background:var(--bg);color:var(--mut)}
+table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:500}td.n{text-align:end;font-variant-numeric:tabular-nums}
+h2{font-size:clamp(22px,4vw,30px);margin-bottom:12px}h3{font-size:18px;margin:4px 0 10px}
+.empty{color:var(--mut);padding:18px;text-align:center}
+.del{min-height:36px;padding:4px 10px;font-size:13px}
+</style>
+<main class="wrap">
+
+<section class="view" id="v-record">
+  <div class="topics" id="topicBtns"></div>
+
+  <style>
+  .rlhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .add{margin-bottom:14px}.add .big{width:100%;min-height:60px;font-size:19px;border-radius:12px}
+  .qbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:10px 14px;border-radius:12px;background:var(--asph);color:#f4f3ee;margin-bottom:14px}
+  .qbar[hidden]{display:none}.qbar b{color:var(--yel)}
+  .pt{display:grid;grid-template-columns:116px minmax(0,1fr);gap:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  .pt .ph{display:flex;flex-direction:column;gap:8px}
+  .pt .shot{width:116px;height:154px;padding:0;border:2px dashed var(--mut);border-radius:10px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden;color:var(--ink)}
+  .pt .shot.has{border:1px solid var(--line)}.pt .shot img{width:100%;height:100%;object-fit:cover}
+  .pt .shot .plus{font-size:44px;line-height:1;font-weight:300}.pt .shot .lbl{font-size:15px;font-weight:600}
+  .pt .gal{width:116px;min-height:40px;padding:4px 6px;font-size:13px}
+  .pt .km{margin:0 0 8px;font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:2px}
+  .pt .reads{font-size:13px;margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--bg)}
+  .pt.done{grid-template-columns:56px minmax(0,1fr);padding:8px 12px;opacity:.92}.pt.done>img{width:56px;height:56px;object-fit:cover;border-radius:6px}
+  .pt .top{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .pt .st{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--bg);color:var(--mut)}
+  .pt .st.ok{background:var(--passBg);color:var(--pass)}.pt .st.bad{background:var(--failBg);color:var(--fail)}.pt .st.warn{background:var(--warnBg);color:light-dark(#7a5b00,#f2c230)}
+  .pt .segs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  .pt .seg button{min-width:84px;min-height:40px;padding:6px 10px}
+  .pt .vals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .pt .vals label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:2px}
+  .pt .vals input{font-size:22px;font-weight:700;min-height:48px;font-variant-numeric:tabular-nums}
+  .pt .meta{font-size:13px;color:var(--mut);margin-top:6px}
+  .pt .verdict{margin:8px 0}
+  .pt .acts{display:flex;gap:8px;flex-wrap:wrap}.pt .acts .primary{flex:1 1 140px}
+  @media(max-width:430px){.pt{grid-template-columns:92px minmax(0,1fr);gap:10px}.pt .shot{width:92px;height:124px}.pt .gal{width:92px}}
+  </style>
+  <div id="rlPanel">
+    <div class="rlhead">
+      <div><h2 style="margin:0">จุดตรวจวัดสีตีเส้น</h2><span class="hint" id="rlInfo"></span></div>
+      <div class="seg" id="sideDefault" role="group" aria-label="ฝั่งของจุดถัดไป"><button type="button" data-s="LT">ซ้ายทาง</button><button type="button" data-s="RT">ขวาทาง</button></div>
+    </div>
+    <div class="add"><button type="button" class="primary big" id="bAddPt">+ เพิ่มจุดวัด</button></div>
+    <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+    <input type="file" id="galIn" accept="image/*" multiple hidden>
+    <div class="qbar" id="qbar" hidden><span id="qText"></span><button type="button" class="primary" id="bSaveAll">บันทึกทั้งหมดที่พร้อม</button></div>
+    <div id="cards"></div>
+  </div>
+
+  <form class="card" id="fRec" novalidate hidden>
+    <div class="grid">
+      <label>ประเภทย่อย<select id="rSub"></select></label>
+      <label>วันที่วัด<input type="date" id="rDate"></label>
+      <label>กม.เริ่ม<input id="rKmFrom" inputmode="decimal" placeholder="12+345" autocomplete="off"></label>
+      <label id="wKmTo">กม.สิ้นสุด<input id="rKmTo" inputmode="decimal" placeholder="12+445" autocomplete="off"></label>
+      <label>ช่องจราจร<input id="rLane" placeholder="เช่น 1" autocomplete="off"></label>
+      <label>ฝั่ง<select id="rSide"><option value="">-</option><option value="LT">ซ้ายทาง</option><option value="RT">ขวาทาง</option></select></label>
+      <label><span id="lV1">ค่าที่ 1</span><input id="rV1" inputmode="decimal" autocomplete="off"></label>
+      <label id="wV2"><span id="lV2">ค่าที่ 2</span><input id="rV2" inputmode="decimal" autocomplete="off"></label>
+      <label>อุณหภูมิ (°C)<input id="rTemp" inputmode="decimal" autocomplete="off"></label>
+      <label class="wide">พิกัด (ละติจูด, ลองจิจูด)
+        <span class="row"><input id="rLoc" placeholder="19.906000, 99.830000" autocomplete="off"><button type="button" id="bGps">ตำแหน่งปัจจุบัน</button></span>
+      </label>
+      <label class="wide">รูปหน้างาน (ถ้ามี)<input type="file" id="rPhoto" accept="image/*"></label>
+      <label class="wide">หมายเหตุ<input id="rNote" autocomplete="off"></label>
+    </div>
+    <div class="verdict" id="verdict">ใส่ค่าที่วัดได้เพื่อดูผลเทียบเกณฑ์</div>
+    <button class="primary" id="bSave" type="submit">บันทึก</button>
+  </form>
+
+  <h3>บันทึกแล้วในโครงการนี้</h3>
+  <div class="card scroll" id="recent"></div>
+</section>
+
+<section class="view" id="v-import" hidden>
+  <h2>นำเข้าไฟล์จากเครื่องวัด</h2>
+  <div class="card">
+    <div class="grid">
+      <label>หัวข้อ<select id="iTopic"></select></label>
+      <label>ประเภทย่อย<select id="iSub"></select></label>
+      <label>วันที่วัด<input type="date" id="iDate"></label>
+      <label>หน่วยระยะในไฟล์<select id="iUnit"><option value="km">กิโลเมตร (12.345 หรือ 12+345)</option><option value="m">เมตร (12345)</option></select></label>
+      <label class="wide">ไฟล์ CSV / TXT<input type="file" id="iFile" accept=".csv,.txt,.tsv,text/csv,text/plain"></label>
+    </div>
+    <p class="hint">ไฟล์ Excel ให้บันทึกเป็น CSV ก่อน (ไฟล์ › บันทึกเป็น › CSV UTF-8) · แอปจะจำการจับคู่คอลัมน์ของแต่ละหัวข้อไว้ใช้ครั้งต่อไป</p>
+  </div>
+  <div class="card" id="iMapCard" hidden>
+    <h3>จับคู่คอลัมน์</h3>
+    <div class="grid" id="iMapGrid"></div>
+    <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="iSkip" checked style="width:auto;min-height:auto"> ข้ามแถวที่ไม่มีค่าหลัก (เช่น แถวสรุปท้ายไฟล์)</label>
+  </div>
+  <div id="iPrev"></div>
+</section>
+
+<section class="view" id="v-dash" hidden>
+  <style>
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:16px}
+  .kpis div{background:var(--card);padding:14px 16px}.kpis b{display:block;font-size:clamp(28px,6vw,40px);line-height:1.1}.kpis span{font-size:13px;color:var(--mut)}
+  .kpis .accent{background:var(--asph);color:#fff}.kpis .accent span{color:#c9cac5}.kpis .accent b{color:var(--yel)}
+  .bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--bg);min-width:80px}
+  .bar i{display:block;height:100%}.bar .p{background:var(--pass)}.bar .f{background:var(--fail)}.bar .o{background:var(--oth)}
+  .segs2{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}.segs2 button[aria-pressed=true]{background:var(--asph);color:#fff}
+  </style>
+  <h2 id="dTitle">ภาพรวมผลการตรวจวัด</h2>
+  <div class="segs2" id="dScope"><button type="button" data-sc="trip" aria-pressed="true">ทริปนี้</button><button type="button" data-sc="proj" aria-pressed="false">โครงการนี้</button><button type="button" data-sc="all" aria-pressed="false">ทั้งหมด</button></div>
+  <div class="kpis" id="kpis"></div>
+  <div id="dTopics"></div>
+</section>
+
+<section class="view" id="v-map" hidden>
+  <style>#map{height:min(70vh,620px);border-radius:12px;border:1px solid var(--line);background:var(--card)}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin:10px 0}.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-inline-end:6px;vertical-align:-1px}</style>
+  <h2>ตำแหน่งจุดวัด</h2>
+  <div class="segs2" id="mTopics"></div>
+  <div class="legend"><span><i style="background:var(--pass)"></i>ผ่าน</span><span><i style="background:var(--fail)"></i>ไม่ผ่าน</span><span><i style="background:var(--oth)"></i>ยกเว้น / ไม่มีเกณฑ์</span><span id="mCount" class="hint"></span></div>
+  <div id="map"></div>
+</section>
+
+<section class="view" id="v-report" hidden>
+  <style>.rhead{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:6px 18px;font-size:15px}.rhead span{color:var(--mut)}
+  @media print{header,nav,.demo,.noprint,#v-record,#v-import,#v-dash,#v-map,#v-crit{display:none!important}body{background:#fff;color:#000}.card{border:0;padding:0}main{padding:0}}</style>
+  <div class="row noprint" style="justify-content:flex-end;flex-wrap:wrap;margin-bottom:12px">
+    <button type="button" id="bCopy">คัดลอกตาราง (วางใน Excel/Word)</button>
+    <button type="button" id="bPrint" class="primary">พิมพ์ / บันทึก PDF</button>
+  </div>
+  <div id="report"></div>
+</section>
+
+<section class="view" id="v-crit" hidden>
+  <h2>เกณฑ์ที่ใช้ตัดสินผ่าน/ไม่ผ่าน</h2>
+  <div class="card">
+    <p style="margin-top:0">แก้ค่าเกณฑ์ได้ที่ชีต <b>เกณฑ์</b> ใน Google Sheet แล้วกด <b>คำนวณผลใหม่ทั้งหมด</b> · สีตีเส้นใช้เกณฑ์ตรวจรับหรือระยะประกันตามช่อง "ช่วงตรวจสีตีเส้น" ของโครงการ · เกณฑ์ D0 ของ FWD ใส่รายโครงการได้</p>
+    <div class="scroll" id="critTable"></div>
+    <div class="row" style="margin-top:12px;flex-wrap:wrap"><button type="button" id="bRecomp">คำนวณผลใหม่ทั้งหมด</button><button type="button" id="bReload">โหลดข้อมูลใหม่จากชีต</button></div>
+  </div>
+</section>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.55);display:grid;place-items:center;padding:16px;z-index:2000}
+.mbox{background:var(--card);border-radius:14px;padding:18px;width:min(620px,100%);max-height:90vh;overflow:auto}
+.mbox h3{margin-bottom:12px}.mbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.login{position:fixed;inset:0;z-index:2500;background:var(--asph);color:#f4f3ee;display:grid;place-items:center;padding:16px}
+.login .box{width:min(420px,100%);text-align:center}.login h2{font-size:34px;margin-bottom:6px}.login p{color:#c9cac5}
+.login .seal{display:block;width:132px;height:132px;margin:0 auto 14px;filter:drop-shadow(0 6px 18px rgb(0 0 0/.45))}
+.login label{display:block;text-align:start;font-size:14px;color:#c9cac5;margin:12px 0 4px}
+.login input{font-size:28px;text-align:center;letter-spacing:.12em;background:var(--asph2);border-color:#55585c;color:#fff;min-height:60px}
+.login button{width:100%;margin-top:12px;min-height:56px;font-size:18px}
+.login .lane{height:6px;margin:18px 0;background:repeating-linear-gradient(90deg,var(--yel) 0 38px,transparent 38px 64px)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--asph);color:#fff;padding:10px 16px;border-radius:10px;z-index:3000;max-width:calc(100% - 32px);box-shadow:0 6px 24px rgb(0 0 0/.25)}
+.toast.err{background:var(--fail)}
+.busy{position:fixed;top:0;left:0;height:3px;background:var(--yel);z-index:3000;width:30%;animation:busy 1s infinite linear}
+@keyframes busy{from{left:-30%}to{left:100%}}
+</style>
+<style>
+.cam{position:fixed;inset:0;z-index:2700;background:#000;color:#fff;display:flex;flex-direction:column}
+.cam video{flex:1;min-height:0;width:100%;object-fit:cover;background:#000}
+.cam .ctop{position:absolute;top:0;left:0;right:0;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));background:linear-gradient(rgb(0 0 0/.65),transparent);font-size:15px;text-align:center}
+.cam .cbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:16px 20px;padding-bottom:max(18px,env(safe-area-inset-bottom));background:#000}
+.cam .cbar button{background:transparent;color:#fff;border-color:#555}
+.cam .cbar .gal2{justify-self:end}
+.cam .shutter{width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:var(--yel);padding:0}
+.cam .shutter:active{transform:scale(.94)}
+.cam .cmsg{flex:1;display:grid;place-items:center;padding:24px;text-align:center}
+.cam .cmsg button{margin-top:14px;min-height:52px}
+</style>
+<div class="cam" id="cam" hidden role="dialog" aria-label="กล้องถ่ายรูป">
+  <video id="camVideo" playsinline autoplay muted></video>
+  <div class="cmsg" id="camMsg" hidden><div><p id="camMsgTxt"></p><button type="button" class="primary" id="camNative">เปิดกล้องของเครื่อง</button></div></div>
+  <div class="ctop">ถ่ายให้เห็นหน้าจอเครื่องวัด และเส้นจราจรด้านบนหรือด้านล่างเครื่อง</div>
+  <div class="cbar"><button type="button" id="camCancel">ยกเลิก</button><button type="button" class="shutter" id="camShot" aria-label="ถ่ายรูป"></button><button type="button" class="gal2" id="camGal">คลังภาพ</button></div>
+</div>
+<div class="login" id="login" hidden><form class="box" id="fLogin">
+  <img class="seal" id="seal" alt="ตรากรมทางหลวง" hidden>
+  <h2>ตรวจวัดงานถนน</h2><p>ใส่รหัสเข้าระบบเพื่อเริ่มใช้งาน แอปจะบันทึกชื่อผู้ตรวจวัดให้อัตโนมัติในทุกจุดที่วัด</p>
+  <div class="lane"></div>
+  <label for="loginUser">ชื่อผู้เข้าใช้ (ภาษาอังกฤษ 2 ตัว)</label>
+  <input id="loginUser" type="text" maxlength="2" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="เช่น AB" style="text-transform:uppercase">
+  <label for="loginCode">รหัส 4 ตัว</label>
+  <input id="loginCode" type="password" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" placeholder="••••">
+  <button class="primary" type="submit">เข้าใช้งาน</button>
+  <p id="loginMsg" class="hint" style="color:#c9cac5"></p>
+</form></div>
+<div class="modal" id="modal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mTitle"><h3 id="mTitle"></h3><div id="mBody"></div><div class="mbtns" id="mBtns"></div></div></div>
+<div class="toast" id="toast" hidden role="status"></div>
+<div class="busy" id="busy" hidden></div>
+
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+/* ---------- ตรรกะร่วมกับ Code.gs (สร้างอัตโนมัติจาก Code.gs) ---------- */
+const TOPICS = {"RL":{"name":"การสะท้อนแสงของสีตีเส้น","short":"สะท้อนแสง","tool":"Retroreflectometer","v1":"RL","u1":"mcd/m²/lx","r1":[0,3000],"v2":"Qd","u2":"mcd/m²/lx","r2":[0,1000],"subs":["สีขาว (ตรวจรับ)","สีเหลือง (ตรวจรับ)","สีขาว (ระยะประกัน)","สีเหลือง (ระยะประกัน)"]},"IRI":{"name":"ดัชนีความขรุขระสากล (IRI)","short":"IRI","tool":"Laser Profiler","v1":"IRI","u1":"m/km","r1":[0,20],"v2":"","u2":"","r2":null,"subs":["ผิวแอสฟัลต์","ผิวคอนกรีต","ยกเว้นการวัด"]},"FWD":{"name":"ความแข็งแรงโครงสร้างชั้นทาง (FWD)","short":"FWD","tool":"Falling Weight Deflectometer","v1":"D0","u1":"ไมครอน","r1":[0,5000],"v2":"แรงกระแทก","u2":"kN","r2":[0,300],"subs":["ผิวแอสฟัลต์","ผิวคอนกรีต"]},"SKID":{"name":"ความต้านทานการลื่นไถล","short":"ลื่นไถล","tool":"British Pendulum","v1":"BPN","u1":"BPN","r1":[0,150],"v2":"","u2":"","r2":null,"subs":["ผิวทาง","สีตีเส้น"]}};
+function normOp(op) {
+  const s = String(op || '').trim();
+  if (s === '≥' || s === '>=') return '>=';
+  if (s === '≤' || s === '<=') return '<=';
+  return '';
+}
+function evaluateOne(m, crits, proj) {
+  if (m.topic === 'IRI' && m.sub === 'ยกเว้นการวัด') return { result: 'ยกเว้น', detail: 'ทางโค้ง R<40 ม. / สะพานกลับรถ' };
+  const t = TOPICS[m.topic];
+  if (!t) return { result: 'ไม่มีเกณฑ์', detail: 'ไม่รู้จักหัวข้อ ' + m.topic };
+  const checks = [];
+  [[t.v1, m.v1], [t.v2, m.v2]].forEach(function (pair) {
+    const ind = pair[0], val = pair[1];
+    if (!ind || val === '' || val == null || isNaN(Number(val))) return;
+    const c = crits.filter(function (x) { return x.topic === m.topic && x.ind === ind && x.sub === m.sub; })[0] ||
+              crits.filter(function (x) { return x.topic === m.topic && x.ind === ind && x.sub === 'ทั้งหมด'; })[0];
+    let op = c ? normOp(c.op) : '';
+    let lim = (c && c.val !== '' && c.val != null) ? Number(c.val) : NaN;
+    if (m.topic === 'FWD' && ind === 'D0' && proj && proj.d0 !== '' && proj.d0 != null && !isNaN(Number(proj.d0))) {
+      op = '<='; lim = Number(proj.d0);
+    }
+    if (isNaN(lim) || !op) return;
+    const v = Number(val);
+    checks.push({ ind: ind, v: v, op: op, lim: lim, ok: op === '>=' ? v >= lim : v <= lim });
+  });
+  if (!checks.length) return { result: 'ไม่มีเกณฑ์', detail: 'ยังไม่ได้กำหนดค่าเกณฑ์' };
+  const ok = checks.every(function (c) { return c.ok; });
+  return {
+    result: ok ? 'ผ่าน' : 'ไม่ผ่าน',
+    detail: checks.map(function (c) {
+      return c.ind + ' ' + c.v + (c.ok ? ' ✓' : ' ✗') + ' (เกณฑ์ ' + (c.op === '>=' ? '≥' : '≤') + ' ' + c.lim + ')';
+    }).join(' | ')
+  };
+}
+function summarize(meas) {
+  const out = {};
+  meas.forEach(function (m) {
+    const k = m.pid + '|' + m.topic + '|' + m.sub;
+    const s = out[k] || (out[k] = { pid: m.pid, topic: m.topic, sub: m.sub, n: 0, pass: 0, fail: 0, other: 0,
+      min: null, max: null, sum: 0, cnt: 0, firstDate: '', lastDate: '' });
+    s.n++;
+    if (m.result === 'ผ่าน') s.pass++; else if (m.result === 'ไม่ผ่าน') s.fail++; else s.other++;
+    const v = Number(m.v1);
+    if (m.v1 !== '' && m.v1 != null && !isNaN(v)) {
+      s.min = s.min == null ? v : Math.min(s.min, v);
+      s.max = s.max == null ? v : Math.max(s.max, v);
+      s.sum += v; s.cnt++;
+    }
+    if (m.date) {
+      if (!s.firstDate || m.date < s.firstDate) s.firstDate = m.date;
+      if (!s.lastDate || m.date > s.lastDate) s.lastDate = m.date;
+    }
+  });
+  return Object.keys(out).map(function (k) {
+    const s = out[k];
+    s.avg = s.cnt ? Math.round(s.sum / s.cnt * 1000) / 1000 : null;
+    delete s.sum; delete s.cnt;
+    return s;
+  });
+}
+function parseScreen(text, topic) {
+  const raw = String(text || '');
+  const t = raw.replace(/(\d),(\d)/g, '$1.$2');
+  const dM = t.match(/(?<!\d)(\d{1,2})[.\/-](\d{1,2})[.\/-](20\d{2})(?!\d)/);
+  const tmM = t.match(/(?<!\d)([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d.])/g);
+  const tempM = t.match(/(?<![\d.])(-?\d{1,2}(?:\.\d)?)\s*(?:°|º|˚)\s*C|(?<![\d.])(-?\d{1,2}\.\d)\s*C\b/i);
+  const rhM = t.match(/(?<!\d)(\d{1,3})\s*%\s*r?\s*H/i);
+  const cleaned = t
+    .replace(/(?<!\d)\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}(?!\d)/g, ' ')
+    .replace(/(?<!\d)\d{1,2}:\d{2}(?::\d{2})?(?!\d)/g, ' ')
+    .replace(/(?<![\d.])-?\d{1,2}(?:\.\d)?\s*(?:°|º|˚)\s*C/gi, ' ')
+    .replace(/(?<![\d.])-?\d{1,2}\.\d\s*C\b/gi, ' ')
+    .replace(/(?<!\d)\d{1,3}\s*%\s*r?\s*H/gi, ' ');
+  const decimals = (cleaned.match(/\d+\.\d+/g) || []).map(Number);
+  const ints = (cleaned.replace(/\d+\.\d+/g, ' ').match(/\d+/g) || []).map(Number);
+  const has = function (n) { return ints.indexOf(Math.round(n)) >= 0; };
+  let v1 = '', v2 = '', how = 'ไม่พบตัวเลขที่ใช้ได้', conf = 'none';
+  let readings = [];
+  if (topic === 'RL') {
+    // ค่ารายครั้ง: แถว "ลำดับ RL Qd" เช่น "4 180 119"
+    const noDec = cleaned.replace(/\d+\.\d+/g, ' ');
+    const re = /(?:^|\s)([1-9])\s+(\d{1,4})\s+(\d{1,4})(?=\s|$)/g;
+    let mm2;
+    while ((mm2 = re.exec(noDec)) !== null) {
+      const n = Number(mm2[1]), a = Number(mm2[2]), b = Number(mm2[3]);
+      if (a >= 1 && a <= 3000 && b >= 1 && b <= 1000 && !readings.some(function (r) { return r.n === n; })) readings.push({ n: n, rl: a, qd: b });
+    }
+    readings.sort(function (x, y) { return x.n - y.n; });
+    const ok = function (a, b) { return a >= 1 && a <= 3000 && b >= 1 && b <= 1000; };
+    for (let i = 0; i + 1 < decimals.length; i++) {
+      const a = decimals[i], b = decimals[i + 1];
+      if (!ok(a, b)) continue;
+      if (has(a) && has(b)) { v1 = a; v2 = b; conf = 'high'; break; }
+      if (v1 === '') { v1 = a; v2 = b; conf = 'check'; }
+    }
+    if (v1 === '' && readings.length < 2) {
+      // ไม่มีทศนิยมและไม่พบแถวค่ารายครั้ง: ใช้คู่ค่ารายครั้งที่พบบ่อยที่สุด (ตัดเลขลำดับ 1–9 ออก)
+      //   คะแนน = จำนวนครั้งที่ค่าปรากฏบนจอ (รวมค่าที่ OCR ทำจุดทศนิยมหาย เช่น 1800 = 180.0)
+      const big = ints.filter(function (n) { return n >= 10 && n <= 30000; });
+      const seen = function (n) {
+        return big.filter(function (x) { return x === n || x === n * 10; }).length;
+      };
+      const cnt = {};
+      for (let j = 0; j + 1 < big.length; j++) {
+        if (!ok(big[j], big[j + 1])) continue;
+        const k = big[j] + '|' + big[j + 1];
+        cnt[k] = (cnt[k] || 0) + 1;
+      }
+      const score = function (k) { const p = k.split('|').map(Number); return cnt[k] + seen(p[0]) + seen(p[1]); };
+      const best = Object.keys(cnt).sort(function (a, b) { return score(b) - score(a); })[0];
+      if (best) { v1 = Number(best.split('|')[0]); v2 = Number(best.split('|')[1]); conf = 'check'; }
+    }
+    // ใช้ค่ารายครั้งเฉพาะเมื่อเฉลี่ยแล้วตรงกับ X̄ บนจอ (กันตัวเลขขยะจาก OCR)
+    if (readings.length) {
+      const mr = readings.reduce(function (t, r) { return t + r.rl; }, 0) / readings.length;
+      const mq = readings.reduce(function (t, r) { return t + r.qd; }, 0) / readings.length;
+      if (v1 !== '' && Math.abs(mr - v1) <= 1 && Math.abs(mq - v2) <= 1) conf = 'high';
+      else if (v1 === '') { v1 = Math.round(mr * 10) / 10; v2 = Math.round(mq * 10) / 10; conf = 'check'; }
+      else readings = [];
+    }
+    if (v1 !== '') how = conf === 'high' ? 'ค่าเฉลี่ย (X̄) ตรงกับค่ารายครั้งบนจอ' : 'อ่านได้แต่ควรตรวจกับหน้าจอ';
+  } else {
+    const all = decimals.length ? decimals : ints;
+    if (all.length) { v1 = all[0]; conf = 'check'; how = 'ตัวเลขแรกที่พบ'; }
+  }
+  let date = '';
+  if (dM) {
+    const d = Number(dM[1]), mo = Number(dM[2]);
+    if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12) date = dM[3] + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  }
+  let time = '';
+  if (tmM) {
+    const last = tmM.filter(function (s) { return s.indexOf(':') > 0; })[0] || '';
+    const mm = last.match(/(\d{1,2}):(\d{2})/);
+    if (mm) time = String(mm[1]).padStart(2, '0') + ':' + mm[2];
+  }
+  const temp = tempM ? Number(tempM[1] != null ? tempM[1] : tempM[2]) : '';
+  const rh = rhM && Number(rhM[1]) <= 100 ? Number(rhM[1]) : '';
+  return { v1: v1, v2: v2, readings: readings, temp: temp, rh: rh, date: date, time: time, conf: conf, how: how, raw: raw.slice(0, 500) };
+}
+
+/* ---------- วิเคราะห์รูป (แยกสีเส้น) ---------- */
+// ฟังก์ชันวิเคราะห์รูปฝั่งหน้าเว็บ (คัดลอกไปใช้ใน Index.html)
+function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('เปิดรูปไม่ได้'));i.src=src;});}
+function hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d){if(mx===r)h=60*(((g-b)/d)%6);else if(mx===g)h=60*((b-r)/d+2);else h=60*((r-g)/d+4);}if(h<0)h+=360;return[h,mx?d/mx:0,mx];}
+/** หาสีเส้นจากแถบบนและล่างของรูป (เส้นโผล่พ้นตัวเครื่อง) */
+function detectLineColor(img){
+  const W=160,H=Math.round(img.height*W/img.width),c=document.createElement('canvas');c.width=W;c.height=H;
+  const g=c.getContext('2d');g.drawImage(img,0,0,W,H);const d=g.getImageData(0,0,W,H).data;
+  let y=0,w=0,n=0;
+  [[0,0.18],[0.82,1]].forEach(([a,b])=>{
+    const px=[];
+    for(let yy=Math.floor(a*H);yy<Math.floor(b*H);yy++)for(let x=Math.floor(W*0.15);x<Math.ceil(W*0.85);x++){const i=(yy*W+x)*4;px.push(hsv(d[i],d[i+1],d[i+2]));}
+    const vs=px.map(p=>p[2]).sort((p,q)=>p-q),med=vs[Math.floor(vs.length/2)]||0;
+    px.forEach(([h,s,v])=>{n++;if(h>=18&&h<=70&&s>=0.28&&v>=0.3)y++;else if(s<0.2&&v>=Math.max(0.6,med+0.15))w++;});
+  });
+  const yp=y/n,wp=w/n;
+  return{color:yp>0.03&&yp>=wp*0.5?'สีเหลือง':wp>0.03?'สีขาว':'',yellow:+yp.toFixed(3),white:+wp.toFixed(3)};
+}
+/** อ่านพิกัด GPS และเวลาถ่ายที่กล้องฝังไว้ในไฟล์ JPEG (EXIF) — คืน null ถ้าไม่มี */
+async function readExif(file) {
+  try {
+    const buf = await file.slice(0, 512 * 1024).arrayBuffer(), v = new DataView(buf);
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return null;
+    let off = 2;
+    while (off + 10 < v.byteLength) {
+      const mk = v.getUint16(off), len = v.getUint16(off + 2);
+      if ((mk & 0xFF00) !== 0xFF00 || mk === 0xFFDA) break;
+      if (mk === 0xFFE1 && v.getUint32(off + 4) === 0x45786966) return exifTiff(v, off + 10);
+      off += 2 + len;
+    }
+  } catch (e) {}
+  return null;
+}
+function exifTiff(v, t) {
+  const le = v.getUint16(t) === 0x4949, u16 = o => v.getUint16(o, le), u32 = o => v.getUint32(o, le);
+  if (u16(t + 2) !== 42) return null;
+  const ifd = o => { const m = {}; if (o + 2 > v.byteLength) return m; const n = u16(o); for (let i = 0; i < n && o + 14 + i * 12 <= v.byteLength; i++) { const e = o + 2 + i * 12; m[u16(e)] = { type: u16(e + 2), count: u32(e + 4), off: e + 8 }; } return m; };
+  const ptr = en => (({ 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 }[en.type] || 1) * en.count > 4 ? t + u32(en.off) : en.off);
+  const rat = (o, i) => { const d = u32(o + i * 8 + 4); return d ? u32(o + i * 8) / d : 0; };
+  const asc = en => { const o = ptr(en); let s = ''; for (let i = 0; i < en.count && o + i < v.byteLength; i++) { const c = v.getUint8(o + i); if (!c) break; s += String.fromCharCode(c); } return s; };
+  const ifd0 = ifd(t + u32(t + 4)), out = {};
+  if (ifd0[0x8825]) {
+    const g = ifd(t + u32(ifd0[0x8825].off));
+    if (g[2] && g[4] && g[2].count >= 3 && g[4].count >= 3) {
+      const dms = o => rat(o, 0) + rat(o, 1) / 60 + rat(o, 2) / 3600;
+      let lat = dms(ptr(g[2])), lng = dms(ptr(g[4]));
+      if (g[1] && asc(g[1]).toUpperCase() === 'S') lat = -lat;
+      if (g[3] && asc(g[3]).toUpperCase() === 'W') lng = -lng;
+      if ((lat || lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) { out.lat = +lat.toFixed(6); out.lng = +lng.toFixed(6); }
+    }
+  }
+  if (ifd0[0x8769]) {
+    const ex = ifd(t + u32(ifd0[0x8769].off)), d = ex[0x9003] || ex[0x9004];
+    const m = d && asc(d).match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2})/);
+    if (m) { out.date = m[1] + '-' + m[2] + '-' + m[3]; out.time = m[4] + ':' + m[5]; }
+  }
+  return out;
+}
+
+
+/* ---------- ตัวช่วย ---------- */
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('roadapp.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('roadapp.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const fmtKm = v => { if (v === '' || v == null || isNaN(Number(v))) return ''; const mm = Math.round(Number(v) * 1e6); const k = Math.floor(mm / 1e6), m = (mm % 1e6) / 1000; return k + '+' + (Number.isInteger(m) ? String(m).padStart(3, '0') : m.toFixed(3).padStart(7, '0')); };
+const fmtN = (v, d) => (v === '' || v == null || isNaN(Number(v))) ? '–' : Number(v).toLocaleString('th-TH', { maximumFractionDigits: d == null ? 2 : d });
+const sideTxt = s => s === 'LT' ? 'ซ้ายทาง' : s === 'RT' ? 'ขวาทาง' : '';
+const parseKm = (v, unit) => {
+  const s = String(v == null ? '' : v).trim().replace(/\s/g, '');
+  if (!s) return '';
+  const m = s.match(/^(\d+)\+(\d+(?:\.\d+)?)$/);
+  if (m) return Number(m[1]) + Number(m[2]) / 1000;
+  const n = Number(s.replace(',', '.'));
+  if (isNaN(n)) return NaN;
+  return unit === 'm' ? n / 1000 : n;
+};
+const resCls = r => r === 'ผ่าน' ? 'pass' : r === 'ไม่ผ่าน' ? 'fail' : 'oth';
+const chip = r => '<span class="chip ' + resCls(r) + '">' + esc(r) + '</span>';
+function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, err ? 6000 : 2500); }
+function modal(title, bodyHtml, buttons) {
+  return new Promise(resolve => {
+    $('mTitle').textContent = title; $('mBody').innerHTML = bodyHtml;
+    $('mBtns').innerHTML = buttons.map((b, i) => '<button type="button" data-i="' + i + '"' + (b.primary ? ' class="primary"' : '') + '>' + esc(b.label) + '</button>').join('');
+    $('modal').hidden = false;
+    const first = $('mBody').querySelector('input,select'); if (first) first.focus();
+    $('mBtns').onclick = e => { const b = e.target.closest('button'); if (!b) return; const bt = buttons[b.dataset.i]; if (bt.check && !bt.check()) return; $('modal').hidden = true; resolve(bt.value); };
+  });
+}
+const confirmBox = (title, msg, okLabel) => modal(title, '<p>' + esc(msg) + '</p>', [{ label: 'ยกเลิก', value: false }, { label: okLabel || 'ตกลง', value: true, primary: true }]);
+
+/* ---------- เชื่อมต่อ Apps Script หรือโหมดตัวอย่าง ---------- */
+const APP_VER = 1; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v1")
+const API_URL = ((window.APP_CONFIG || {}).API_URL || '').trim();   // ตั้งใน config.js (หน้าแอปบน GitHub Pages)
+const GAS = typeof google !== 'undefined' && google.script && google.script.run; // เปิดผ่านลิงก์ /exec
+const LIVE = !!(API_URL || GAS);
+const OFFLINE = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (สัญญาณอ่อนหรือไม่มีอินเทอร์เน็ต)';
+async function fetchApi(fn, arg) {
+  const slow = fn === 'readScreenPhoto' || fn === 'saveMeasurement' || fn === 'importMeasurements';
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), slow ? 90000 : 30000) : null;
+  let r, j;
+  try {
+    // text/plain = ไม่ต้องขออนุญาตก่อนส่ง (Apps Script ไม่รองรับ preflight)
+    r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args: arg === undefined ? [] : [arg] }), redirect: 'follow', signal: ctl ? ctl.signal : undefined });
+  } catch (e) { throw new Error(OFFLINE); } finally { if (timer) clearTimeout(timer); }
+  try { j = await r.json(); } catch (e) { throw new Error(OFFLINE); }
+  if (!j || !j.ok) throw new Error((j && j.error) || 'เกิดข้อผิดพลาด');
+  return j.data;
+}
+let busyN = 0;
+function call(fn, arg, quiet) {
+  if (!quiet) { busyN++; $('busy').hidden = false; }
+  const done = () => { if (!quiet && --busyN <= 0) { busyN = 0; $('busy').hidden = true; } };
+  const p = API_URL ? fetchApi(fn, arg) : GAS
+    ? new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(e => rej(e instanceof Error ? e : new Error(e && e.message || String(e))))[fn](arg))
+    : new Promise((res, rej) => setTimeout(() => { try { res(Mock[fn](arg)); } catch (e) { rej(e); } }, fn === 'readScreenPhoto' ? 1400 : fn === 'saveMeasurement' ? 700 : 150));
+  return p.then(v => { done(); return v; }, e => { done(); throw e; });
+}
+const withCode = o => Object.assign({}, o, { code: S.user ? S.user.code : '' });
+const errMsg = e => String(e && e.message || e).replace(/^Error:\s*/, '');
+async function guarded(fn) {
+  try { return await fn(); }
+  catch (e) {
+    const msg = errMsg(e);
+    if (msg.startsWith('AUTH:')) { logout(msg.slice(5).trim()); }
+    else toast(msg, true);
+    throw e;
+  }
+}
+
+/* ---------- ข้อมูลตัวอย่าง (ใช้เมื่อเปิดนอก Apps Script เท่านั้น) ---------- */
+const Mock = (() => {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const projects = [].map((p, i) => Object.assign({}, p, { id: 'P' + String(i + 1).padStart(3, '0'), kmFrom: parseKm(p.kmFrom), kmTo: parseKm(p.kmTo), progressDate: '', surface: 'แอสฟัลต์', rlPhase: 'ตรวจรับ', d0: i === 1 ? 450 : '', note: '' }));
+  const criteria = [["RL","สีขาว (ตรวจรับ)","RL",">=",200,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 2.3 (ตรวจรับ, geometry 30 ม.) ข้อ 2.3.2","ยืนยันแล้ว"],["RL","สีขาว (ตรวจรับ)","Qd",">=",130,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 2.3 (ตรวจรับ, geometry 30 ม.) ข้อ 2.3.1","ยืนยันแล้ว"],["RL","สีเหลือง (ตรวจรับ)","RL",">=",130,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 2.3 (ตรวจรับ, geometry 30 ม.) ข้อ 2.3.2","ยืนยันแล้ว"],["RL","สีเหลือง (ตรวจรับ)","Qd",">=",100,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 2.3 (ตรวจรับ, geometry 30 ม.) ข้อ 2.3.1","ยืนยันแล้ว"],["RL","สีขาว (ระยะประกัน)","RL",">=",100,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 3.2 (หลังใช้งาน ระยะประกัน 24 เดือน ตรวจเดือนที่ 12 และ 24, geometry 30 ม.) ข้อ 3.2.2","ยืนยันแล้ว"],["RL","สีขาว (ระยะประกัน)","Qd",">=",65,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 3.2 (หลังใช้งาน ระยะประกัน 24 เดือน ตรวจเดือนที่ 12 และ 24, geometry 30 ม.) ข้อ 3.2.1","ยืนยันแล้ว"],["RL","สีเหลือง (ระยะประกัน)","RL",">=",65,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 3.2 (หลังใช้งาน ระยะประกัน 24 เดือน ตรวจเดือนที่ 12 และ 24, geometry 30 ม.) ข้อ 3.2.2","ยืนยันแล้ว"],["RL","สีเหลือง (ระยะประกัน)","Qd",">=",50,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 3.2 (หลังใช้งาน ระยะประกัน 24 เดือน ตรวจเดือนที่ 12 และ 24, geometry 30 ม.) ข้อ 3.2.1","ยืนยันแล้ว"],["IRI","ผิวแอสฟัลต์","IRI","<=",2.4,"m/km","TOR กรมทางหลวง (แขวงทางหลวงราชบุรี, พ.ย. 2568): ทางตรง/ทางทั่วไป ≤ 2.4; โค้ง R<40 ม. และสะพานกลับรถ ยกเว้นการวัด","ค่าเริ่มต้น-ต้องยืนยัน"],["IRI","ผิวคอนกรีต","IRI","<=",2.4,"m/km","TOR กรมทางหลวง (แขวงทางหลวงราชบุรี, พ.ย. 2568)","ค่าเริ่มต้น-ต้องยืนยัน"],["FWD","ทั้งหมด","D0","<=","","ไมครอน","ใส่ค่าการแอ่นตัวที่ยอมให้ตามการออกแบบ หรือใส่รายโครงการในชีต \"โครงการ\" (ค่าในชีตโครงการมาก่อน)","ค่าเริ่มต้น-ต้องยืนยัน"],["SKID","ผิวทาง","BPN",">=",45,"BPN","ค่าที่ใช้แพร่หลายในต่างประเทศ (BPN 45) — ตรวจกับข้อกำหนดกรมทางหลวง","ค่าเริ่มต้น-ต้องยืนยัน"],["SKID","สีตีเส้น","BPN",">=",45,"BPN","ค่าที่ใช้แพร่หลายในต่างประเทศ (BPN 45) — ตรวจกับข้อกำหนดกรมทางหลวง","ค่าเริ่มต้น-ต้องยืนยัน"]].map(r => ({ topic: r[0], sub: r[1], ind: r[2], op: normOp(r[3]), val: r[4], unit: r[5], src: r[6], status: r[7] }));
+  const people = { 'DM1234': { code: 'DM1234', name: 'ผู้ตรวจวัดตัวอย่าง', position: 'โหมดตัวอย่าง' } };
+  const meas = []; let n = 0;
+  const pmap = () => Object.fromEntries(projects.map(p => [p.id, p]));
+  function add(m) {
+    const p = pmap()[m.pid];
+    const point = 1 + meas.filter(x => x.pid === m.pid && x.topic === m.topic).reduce((a, x) => Math.max(a, x.point || 0), 0);
+    const ev = evaluateOne(m, criteria, p);
+    const o = Object.assign({ id: 'M' + (++n), ts: (m.date || today()) + ' 09:' + String(n % 60).padStart(2, '0'), kmFrom: '', kmTo: '', lane: '', side: '', lat: '', lng: '', v2: '', temp: '', rh: '', time: '', source: 'บันทึก', by: 'ทีมตรวจวัด (ตัวอย่าง)', code: '0000', photo: '', note: 'ข้อมูลสมมติ', trip: p ? p.trip : '' }, m, ev, { point });
+    meas.push(o); return o;
+  }
+  // ข้อมูลสมมติของโครงการที่ 2 — สองจุดแรกใช้ค่าจากรูปหน้าจอเครื่องจริง
+  const loc = km => [19.38 + (km - 101) * 0.008, 99.52 + (km - 101) * 0.006];
+  [['LT', 'สีขาว', 101.2, 180, 119, 30.0, 58], ['LT', 'สีเหลือง', 101.2, 122, 89, 30.3, 59], ['RT', 'สีขาว', 103.0, 238, 141, 31.2, 57], ['RT', 'สีเหลือง', 103.0, 163, 108, 31.2, 57], ['LT', 'สีขาว', 106.4, 211, 133, 32.1, 55], ['RT', 'สีเหลือง', 108.1, 127, 96, 32.6, 54]]
+    .forEach(([side, c, km, rl, qd, t, rh], i) => { const [la, lo] = loc(km); add({ pid: 'P002', topic: 'RL', sub: c + ' (ตรวจรับ)', date: '2026-12-14', time: '08:' + String(34 + i).padStart(2, '0'), side, lat: la, lng: lo + (side === 'RT' ? 0.0002 : 0), v1: rl, v2: qd, temp: t, rh, source: 'ถ่ายรูปหน้าจอ' }); });
+  for (let k = 0; k < 40; k++) { const km = 101 + k / 5; const [la, lo] = loc(km); const spike = k === 7 || k === 23 || k === 36; add({ pid: 'P002', topic: 'IRI', sub: 'ผิวแอสฟัลต์', date: '2026-12-14', kmFrom: km, kmTo: km + 0.2, lane: '1', side: 'LT', lat: la, lng: lo, v1: Math.round(((spike ? 2.5 : 1.5) + rnd() * 0.7) * 100) / 100, source: 'นำเข้าไฟล์: profiler_ตัวอย่าง.csv' }); }
+  for (let k = 0; k <= 16; k++) { const km = 101 + k / 2; const [la, lo] = loc(km); add({ pid: 'P002', topic: 'FWD', sub: 'ผิวแอสฟัลต์', date: '2026-12-14', kmFrom: km, side: k % 2 ? 'RT' : 'LT', lat: la, lng: lo, v1: Math.round(300 + rnd() * 190), v2: 40 + Math.round(rnd() * 10) / 10, source: 'นำเข้าไฟล์: fwd_ตัวอย่าง.csv' }); }
+  [[102.4, 'ผิวทาง', 56], [104.2, 'ผิวทาง', 42], [107.6, 'ผิวทาง', 53], [103.0, 'สีตีเส้น', 49]]
+    .forEach(([km, sub, b]) => { const [la, lo] = loc(km); add({ pid: 'P002', topic: 'SKID', sub, date: '2026-12-14', kmFrom: km, side: 'LT', lat: la, lng: lo, v1: b, temp: 31 }); });
+  const screens = { 'สีขาว': '#/5 RL Qd 4 180 119 3 180 119 X 180.0 119.0 Job: Default 30.0 °C 58 %rH 14.12.2026 08:34', 'สีเหลือง': '#/5 RL Qd 2 122 89 1 122 89 X 122.0 89.0 Job: Default 30.3 °C 59 %rH 14.12.2026 08:35' };
+  return {
+    getBootstrap: () => ({ version: 'ตัวอย่าง', topics: TOPICS, projects: projects.slice(), criteria: criteria.slice() }),
+    login(code) { const p = people[String(code).toUpperCase().replace(/[\s\-_.]/g, '')]; if (!p) throw new Error('AUTH: ไม่พบผู้เข้าใช้หรือรหัสไม่ถูกต้อง (โหมดตัวอย่าง: DM / 1234)'); return p; },
+    saveProject(p) { if (!String(p.name || '').trim()) throw new Error('กรุณาใส่ชื่อโครงการ'); let id = p.id; const o = Object.assign({}, p, { kmFrom: parseKm(p.kmFrom), kmTo: parseKm(p.kmTo), d0: p.d0 === '' ? '' : Number(p.d0), seq: p.seq === '' ? '' : Number(p.seq), progress: p.progress === '' ? '' : Number(p.progress), length: p.length === '' ? Math.round((parseKm(p.kmTo) - parseKm(p.kmFrom)) * 1000) / 1000 : Number(p.length) }); delete o.code; if (id) { const i = projects.findIndex(x => x.id === id); projects[i] = Object.assign(projects[i], o); this.recomputeAll(); } else { o.id = id = 'P' + String(projects.length + 1).padStart(3, '0'); projects.push(o); } return { id, projects: projects.slice() }; },
+    saveMeasurement(m) {
+      const who = this.login(m.code);
+      if (m.topic === 'RL' && !m.side) throw new Error('กรุณาเลือกฝั่ง ซ้ายทาง หรือ ขวาทาง');
+      if (m.topic === 'RL' && !m.force && m.time) { const d = meas.find(x => x.pid === m.pid && x.topic === 'RL' && x.side === m.side && Number(x.v1) === Number(m.v1) && Number(x.v2) === Number(m.v2) && x.time === m.time && x.date === m.date); if (d) throw new Error('DUPLICATE: ค่าและเวลาบนจอตรงกับจุดที่ ' + d.point + ' ที่บันทึกไว้แล้ว (รูปเดียวกันหรือไม่?)'); }
+      const v1 = m.v1 === '' ? '' : Number(m.v1); if (v1 === '' && m.sub !== 'ยกเว้นการวัด') throw new Error('ไม่มีค่า ' + TOPICS[m.topic].v1);
+      const o = Object.assign({}, m, { kmFrom: parseKm(m.kmFrom), kmTo: parseKm(m.kmTo), v1, v2: m.v2 === '' || m.v2 == null ? '' : Number(m.v2), ts: today() + ' ' + new Date().toTimeString().slice(0, 5), source: m.source || 'บันทึก', by: who.name, code: who.code, photo: m.photoData ? 'demo' : (m.photo || ''), note: m.note || '', reads: m.reads || '' });
+      delete o.photoData; delete o.force; return add(o);
+    },
+    importMeasurements(p) { const who = this.login(p.code); const src = 'นำเข้าไฟล์: ' + p.fileName; if (!p.force && meas.some(x => x.pid === p.pid && x.topic === p.topic && x.source === src)) throw new Error('DUPLICATE: ไฟล์ "' + p.fileName + '" เคยนำเข้าในโครงการนี้แล้ว'); const out = p.rows.map(r => add(Object.assign({ pid: p.pid, topic: p.topic, sub: p.sub, date: p.date, by: who.name, code: who.code, source: src, note: '' }, r))); return { count: out.length, pass: out.filter(x => x.result === 'ผ่าน').length, fail: out.filter(x => x.result === 'ไม่ผ่าน').length }; },
+    getMeasurements: pid => meas.filter(m => !pid || m.pid === pid).slice().sort((a, b) => a.topic < b.topic ? -1 : a.topic > b.topic ? 1 : (a.point || 0) - (b.point || 0)),
+    getSummary: () => summarize(meas),
+    deleteMeasurement(r) { const who = this.login(r.code); const i = meas.findIndex(m => m.id === r.id); if (i < 0) throw new Error('ไม่พบรายการ'); if (meas[i].code !== who.code) throw new Error('ลบได้เฉพาะรายการที่ตนเองบันทึก (รายการนี้บันทึกโดย ' + meas[i].by + ')'); meas.splice(i, 1); return true; },
+    recomputeAll() { const pm = pmap(); meas.forEach(m => Object.assign(m, evaluateOne(m, criteria, pm[m.pid]))); return meas.length; },
+    readScreenPhoto: r => Object.assign(parseScreen(screens[r.hintColor] || screens['สีขาว'], 'RL'), { demo: true, photoUrl: 'demo' })
+  };
+})();
+
+/* ---------- ที่เก็บจุดที่ยังไม่ได้ส่ง (IndexedDB ในเครื่อง) ---------- */
+const DB = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => { try { const r = indexedDB.open('roadapp', 1); r.onupgradeneeded = () => r.result.createObjectStore('drafts', { keyPath: 'cid' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
+  async function tx(mode, fn) { try { const db = await open(); return await new Promise((res, rej) => { const t = db.transaction('drafts', mode); const q = fn(t.objectStore('drafts')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); } catch (e) { return null; } }
+  return { put: c => tx('readwrite', s => s.put(c)), del: id => tx('readwrite', s => s.delete(id)), all: () => tx('readonly', s => s.getAll()) };
+})();
+
+/* ---------- สถานะ ---------- */
+const S = { boot: null, user: store.get('user', null), trip: store.get('trip', ''), pid: store.get('pid', ''), meas: [], topic: store.get('topic', 'RL'), side: store.get('side', ''), cards: [], dashScope: 'trip', mapTopic: 'ALL', csv: null };
+const proj = () => (S.boot && S.boot.projects || []).find(p => p.id === S.pid);
+const crits = () => S.boot && S.boot.criteria || [];
+const phase = () => (proj() && proj().rlPhase === 'ระยะประกัน') ? 'ระยะประกัน' : 'ตรวจรับ';
+
+/* ---------- เข้าระบบ ---------- */
+const SEAL = 'icons/logo.png';
+if (SEAL) { $('seal').src = SEAL; $('seal').hidden = false; }
+function showLogin(msg) {
+  $('login').hidden = false; $('loginMsg').textContent = msg || (LIVE ? '' : 'โหมดตัวอย่าง: ชื่อผู้เข้าใช้ DM รหัส 1234');
+  $('loginUser').value = store.get('lastUser', ''); $('loginCode').value = '';
+  setTimeout(() => ($('loginUser').value ? $('loginCode') : $('loginUser')).focus(), 50);
+}
+$('loginUser').addEventListener('input', () => { const v = $('loginUser').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2); $('loginUser').value = v; if (v.length === 2) $('loginCode').focus(); });
+$('loginCode').addEventListener('input', () => { $('loginCode').value = $('loginCode').value.replace(/\D/g, '').slice(0, 4); });
+function logout(msg) { S.user = null; store.set('user', null); $('who').hidden = true; showLogin(msg); }
+function renderWho() { $('who').hidden = !S.user; if (S.user) $('whoName').textContent = 'ผู้ตรวจวัด: ' + S.user.name; }
+$('fLogin').addEventListener('submit', async e => {
+  e.preventDefault();
+  const u = $('loginUser').value.trim().toUpperCase(), pin = $('loginCode').value.trim();
+  if (!/^[A-Z]{2}$/.test(u)) { $('loginMsg').textContent = 'ชื่อผู้เข้าใช้ต้องเป็นภาษาอังกฤษ 2 ตัว'; $('loginUser').focus(); return; }
+  if (!/^\d{4}$/.test(pin)) { $('loginMsg').textContent = 'รหัสต้องเป็นตัวเลข 4 ตัว'; $('loginCode').focus(); return; }
+  const code = u + pin;
+  try { S.user = await call('login', code); store.set('lastUser', u); store.set('user', S.user); $('login').hidden = true; renderWho(); toast('สวัสดีครับ ' + S.user.name); pumpSave(); }
+  catch (err) { $('loginMsg').textContent = errMsg(err).replace(/^AUTH:\s*/, ''); }
+});
+$('bLogout').addEventListener('click', async () => {
+  const pending = S.cards.filter(c => c.status !== 'saved').length;
+  if (pending && !await confirmBox('ออกจากระบบ?', 'ยังมี ' + pending + ' จุดที่ยังไม่ได้บันทึก จุดเหล่านี้ยังเก็บอยู่ในเครื่องนี้ และจะบันทึกในชื่อของผู้ที่เข้าระบบครั้งถัดไป', 'ออกจากระบบ')) return;
+  logout();
+});
+
+/* ---------- ทริป / โครงการ ---------- */
+function trips() { const out = []; (S.boot.projects || []).forEach(p => { const t = p.trip || 'ไม่ระบุทริป'; if (!out.includes(t)) out.push(t); }); return out; }
+function renderPicker() {
+  const ts = trips();
+  if (!ts.includes(S.trip)) S.trip = ts[0] || '';
+  $('tSel').innerHTML = ts.length ? ts.map(t => '<option>' + esc(t) + '</option>').join('') : '<option value="">ยังไม่มีทริป</option>';
+  $('tSel').value = S.trip;
+  const ps = S.boot.projects.filter(p => (p.trip || 'ไม่ระบุทริป') === S.trip).sort((a, b) => (Number(a.seq) || 0) - (Number(b.seq) || 0));
+  if (!ps.find(p => p.id === S.pid)) S.pid = ps[0] ? ps[0].id : '';
+  $('pSel').innerHTML = ps.length ? ps.map(p => '<option value="' + esc(p.id) + '">' + esc((p.seq !== '' ? p.seq + '. ' : '') + (p.hwy && p.hwy !== '-' ? 'ทล.' + p.hwy + ' ' : '') + p.name) + '</option>').join('') : '<option value="">ยังไม่มีโครงการ</option>';
+  $('pSel').value = S.pid; store.set('trip', S.trip); store.set('pid', S.pid);
+}
+async function editProject(p) {
+  p = p || { trip: S.trip, rlPhase: 'ตรวจรับ', surface: 'แอสฟัลต์' };
+  const f = (id, label, v, extra) => '<label' + (extra && extra.includes('wide') ? ' class="wide"' : '') + '>' + label + '<input id="' + id + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '').replace('wide', '') + '></label>';
+  const sel = (id, label, v, opts) => '<label>' + label + '<select id="' + id + '">' + opts.map(o => '<option' + (v === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select></label>';
+  const body = '<div class="grid">' + f('pName', 'ชื่อโครงการ *', p.name, 'wide') + f('pTrip', 'ทริป', p.trip, 'placeholder="ทริปที่ 1"') + f('pSeq', 'ลำดับ', p.seq, 'inputmode="numeric"') + f('pHwy', 'ทล.', p.hwy) +
+    f('pBur', 'สำนัก', p.bureau) + f('pCon', 'ผู้รับจ้าง', p.contractor, 'wide') + f('pKf', 'กม.เริ่มต้น', fmtKm(p.kmFrom), 'inputmode="decimal" placeholder="101+000"') + f('pKt', 'กม.สิ้นสุด', fmtKm(p.kmTo), 'inputmode="decimal"') +
+    f('pLen', 'ระยะทางรวม (กม.)', p.length, 'inputmode="decimal" placeholder="ว่าง = คำนวณให้"') + f('pProv', 'จังหวัด', p.province) + f('pDist', 'เขต', p.district) + f('pReg', 'ภาค', p.region) + f('pEng', 'นายช่าง', p.engineer) +
+    f('pProg', '% ผลงาน', p.progress, 'inputmode="decimal"') + '<label>วันที่อัปเดตผลงาน<input type="date" id="pProgD" value="' + esc(p.progressDate || '') + '"></label>' +
+    sel('pSurf', 'ประเภทผิวทาง', p.surface, ['แอสฟัลต์', 'คอนกรีต', 'ผสม']) + sel('pPhase', 'ช่วงตรวจสีตีเส้น', p.rlPhase || 'ตรวจรับ', ['ตรวจรับ', 'ระยะประกัน']) +
+    f('pD0', 'เกณฑ์ D0 (ไมครอน)', p.d0, 'inputmode="decimal" placeholder="ถ้ามี"') + f('pNote', 'หมายเหตุ', p.note, 'wide') + '</div>';
+  const ok = await modal(p.id ? 'แก้ไขโครงการ ' + p.id : 'เพิ่มโครงการ', body, [{ label: 'ยกเลิก', value: false }, { label: 'บันทึก', value: true, primary: true, check: () => { if (!$('pName').value.trim()) { $('pName').focus(); toast('กรุณาใส่ชื่อโครงการ', true); return false; } return true; } }]);
+  if (!ok) return;
+  const v = id => $(id).value.trim();
+  const data = { id: p.id || '', name: v('pName'), trip: v('pTrip'), seq: v('pSeq'), hwy: v('pHwy'), bureau: v('pBur'), contractor: v('pCon'), kmFrom: v('pKf'), kmTo: v('pKt'), length: v('pLen'), province: v('pProv'), district: v('pDist'), region: v('pReg'), engineer: v('pEng'), progress: v('pProg'), progressDate: v('pProgD'), surface: v('pSurf'), rlPhase: v('pPhase'), d0: v('pD0'), note: v('pNote') };
+  const r = await guarded(() => call('saveProject', withCode(data)));
+  S.boot.projects = r.projects; S.pid = r.id; S.trip = data.trip || 'ไม่ระบุทริป';
+  renderPicker(); await loadProject(); toast('บันทึกโครงการแล้ว');
+}
+async function loadProject() {
+  S.meas = S.pid ? await guarded(() => call('getMeasurements', S.pid)) : [];
+  renderRecent(); refreshForm(); renderCards(); renderCurrentView();
+}
+
+/* ---------- จุดวัดสีตีเส้น: + → การ์ดว่าง → ถ่ายรูป/เลือกภาพ → ค่าขึ้นเอง → บันทึก ---------- */
+let cardSeq = 0;
+const cardById = cid => S.cards.find(c => c.cid === cid);
+const rlSub = c => c.color ? c.color + ' (' + (c.phase || phase()) + ')' : '';
+const readsTxt = rs => (rs || []).map(r => 'ครั้งที่ ' + r.n + ': ' + r.rl + '/' + r.qd).join(' · ');
+function cardEval(c) {
+  if (!c.color) return { result: '', detail: 'เลือกสีเส้น' };
+  if (c.v1 === '' || c.v2 === '' || isNaN(Number(c.v1)) || isNaN(Number(c.v2))) return { result: '', detail: c.status === 'empty' ? 'ถ่ายรูปหน้าจอเครื่องเพื่อให้ค่าขึ้นเอง หรือพิมพ์ค่าเฉลี่ย X̄' : 'รอค่า RL และ Qd' };
+  return evaluateOne({ topic: 'RL', sub: rlSub(c), v1: Number(c.v1), v2: Number(c.v2) }, crits(), proj());
+}
+function cardReady(c) { const e = cardEval(c); return !!(c.side && e.result && ['empty', 'ready', 'error', 'readfail'].includes(c.status) && (c.km === '' || !isNaN(parseKm(c.km)))); }
+function getPos() {
+  return new Promise(res => { if (!navigator.geolocation) return res(null); try { navigator.geolocation.getCurrentPosition(p => res(p.coords), () => res(null), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }); } catch (e) { res(null); } });
+}
+function newCard() {
+  if (!S.pid) { toast('กรุณาเลือกโครงการก่อน', true); return null; }
+  const c = { cid: 'C' + Date.now().toString(36) + (++cardSeq), pid: S.pid, trip: S.trip, phase: phase(), side: S.side, color: '', km: '', v1: '', v2: '', readings: [], temp: '', rh: '', date: today(), time: '', lat: '', lng: '', photo: '', status: 'empty', conf: '', msg: 'ยังไม่มีรูป', created: Date.now() };
+  S.cards.unshift(c); DB.put(c); renderCards();
+  return c;
+}
+async function attachPhoto(c, f, from) {
+  // กล้องในแอป: ใช้ตำแหน่งมือถือตอนถ่าย (สำรองด้วยพิกัดในรูป) · คลังภาพ: ใช้พิกัดที่ฝังในรูปตอนถ่ายเท่านั้น
+  const posP = from === 'cam' ? getPos() : Promise.resolve(null);
+  const exifP = readExif(f);
+  Object.assign(c, { lat: '', lng: '', acc: '', locSrc: '', exifDate: '', exifTime: '' });
+  c.status = 'reading'; c.msg = 'กำลังเตรียมรูป…'; renderCard(c);
+  try {
+    const url = URL.createObjectURL(f), img = await loadImg(url);
+    const col = detectLineColor(img);
+    if (col.color) { c.color = col.color; c.colorAuto = true; }
+    c.photo = toJpeg(img, 1280); c.photoUrl = ''; URL.revokeObjectURL(url);
+    Object.assign(c, { v1: '', v2: '', readings: [], conf: '' });
+    queueOcr(c);
+  } catch (e) { c.status = 'readfail'; c.msg = 'เปิดรูปไม่ได้ — ลองใหม่หรือพิมพ์ค่าเอง'; }
+  DB.put(c); renderCard(c); renderQbar();
+  const [pos, ex] = await Promise.all([posP, exifP]);
+  if (ex && ex.date) { c.exifDate = ex.date; c.exifTime = ex.time; if (!c.time && c.status !== 'ready') { c.date = ex.date; } }
+  if (pos) Object.assign(c, { lat: +pos.latitude.toFixed(6), lng: +pos.longitude.toFixed(6), acc: Math.round(pos.accuracy), locSrc: 'มือถือตอนถ่าย' });
+  else if (ex && ex.lat !== undefined) Object.assign(c, { lat: ex.lat, lng: ex.lng, acc: '', locSrc: 'พิกัดในรูปตอนถ่าย' });
+  else c.locSrc = from === 'cam' ? 'none-cam' : 'none-gal';
+  DB.put(c); renderCard(c);
+}
+function toJpeg(img, max) { const s = Math.min(1, max / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.82); }
+const ocrQ = []; let ocrRun = 0;
+function queueOcr(c) { if (!ocrQ.includes(c.cid)) ocrQ.push(c.cid); pumpOcr(); }
+function pumpOcr() {
+  while (ocrRun < 2 && ocrQ.length) {
+    const c = cardById(ocrQ.shift()); if (!c || c.status !== 'reading') continue;
+    ocrRun++; c.msg = 'กำลังอ่านค่าจากหน้าจอ…'; renderCard(c);
+    const photo = c.photo;
+    call('readScreenPhoto', withCode({ dataUrl: photo, topic: 'RL', pid: c.pid, hintColor: c.color }), true).then(r => {
+      if (c.photo !== photo) return; // เปลี่ยนรูประหว่างอ่าน
+      if (r.photoUrl) c.photoUrl = r.photoUrl; // รูปขึ้น Drive แล้ว
+      if (r.v1 === '') { c.status = 'readfail'; c.msg = 'อ่านค่าไม่ได้ — พิมพ์ค่าเฉลี่ย X̄ จากหน้าจอเอง'; }
+      else {
+        Object.assign(c, { v1: r.v1, v2: r.v2, readings: r.readings || [], temp: r.temp, rh: r.rh, date: r.date || c.exifDate || c.date, time: r.time || c.exifTime || '', conf: r.conf, status: 'ready', demo: !!r.demo, edited: false });
+        c.msg = r.demo ? 'ค่าตัวอย่าง (โหมดตัวอย่างอ่านรูปจริงไม่ได้)' : r.conf === 'high' ? 'อ่านค่าแล้ว' : 'อ่านค่าแล้ว — ดูให้ตรงกับหน้าจอ';
+      }
+    }).catch(e => { const m = errMsg(e); if (m.startsWith('AUTH:')) logout(m.slice(5)); c.status = 'readfail'; c.msg = 'อ่านค่าไม่สำเร็จ — พิมพ์ค่าเอง (' + m + ')'; })
+      .finally(() => { ocrRun--; DB.put(c); renderCard(c); renderQbar(); pumpOcr(); });
+  }
+}
+let saving = false;
+function queueSave(c, force) { c.status = 'queued'; c.force = !!force; c.msg = 'รอส่งขึ้นชีต…'; DB.put(c); renderCard(c); renderQbar(); pumpSave(); }
+async function pumpSave() {
+  if (saving || !S.user) return;
+  const c = S.cards.slice().reverse().find(x => x.status === 'queued' && !x.waitPos); if (!c) return;
+  saving = true; c.status = 'saving'; c.msg = 'กำลังส่ง…'; renderCard(c);
+  try {
+    const saved = await call('saveMeasurement', withCode({ pid: c.pid, topic: 'RL', sub: rlSub(c), side: c.side, kmFrom: c.km, v1: Number(c.v1), v2: Number(c.v2), reads: readsTxt(c.readings), temp: c.temp, rh: c.rh, date: c.date, time: c.time, lat: c.lat, lng: c.lng, photoData: c.photoUrl ? '' : (c.photo || ''), photo: c.photoUrl || '', source: (!c.photo ? 'กรอกเอง' : c.edited ? 'ถ่ายรูปหน้าจอ (แก้ค่า)' : 'ถ่ายรูปหน้าจอ') + (c.lat !== '' ? ' · พิกัด' + (c.locSrc === 'พิกัดในรูปตอนถ่าย' ? 'จากรูป' : c.locSrc === 'มือถือตอนกดบันทึก' ? 'ตอนกดบันทึก' : 'ตอนถ่าย') : ''), force: c.force }), true);
+    c.status = 'saved'; c.point = saved.point; c.result = saved.result; c.msg = 'บันทึกแล้ว';
+    DB.del(c.cid); c.photo = c.photo ? toThumb(c.photo) : '';
+    if (c.pid === S.pid) { S.meas.push(saved); renderRecent(); }
+  } catch (e) {
+    const m = errMsg(e);
+    if (m.startsWith('AUTH:')) { c.status = 'queued'; c.msg = 'รอเข้าระบบ…'; logout(m.slice(5)); }
+    else if (m.includes('DUPLICATE')) { c.status = 'dup'; c.msg = m.replace(/^.*DUPLICATE:\s*/, ''); }
+    else { c.status = 'error'; c.msg = 'ส่งไม่สำเร็จ: ' + m; }
+    DB.put(c);
+  }
+  saving = false; renderCard(c); renderQbar(); pumpSave();
+}
+function toThumb(d) { const i = new Image(); i.src = d; try { const cv = document.createElement('canvas'); cv.width = 112; cv.height = Math.round(112 * (i.height / i.width || 1.33)); cv.getContext('2d').drawImage(i, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.7); } catch (e) { return d; } }
+function stCls(c) { return c.status === 'saved' ? 'ok' : ['error', 'readfail', 'dup'].includes(c.status) ? 'bad' : c.status === 'ready' && c.conf !== 'high' ? 'warn' : ''; }
+function cardHtml(c) {
+  const ev = cardEval(c), done = c.status === 'saved', busy = c.status === 'queued' || c.status === 'saving';
+  if (done) return '<article class="pt done" data-cid="' + c.cid + '">' + (c.photo ? '<img src="' + c.photo + '" alt="">' : '<span></span>') + '<div><div class="top"><b>จุดที่ ' + esc(c.point) + ' · ' + esc(sideTxt(c.side)) + ' · ' + esc(c.color) + (c.km ? ' · กม. ' + esc(fmtKm(parseKm(c.km))) : '') + '</b>' + chip(c.result) + '</div><div class="meta">X̄ RL ' + esc(fmtN(c.v1)) + ' · Qd ' + esc(fmtN(c.v2)) + (c.time ? ' · ' + esc(c.time) : '') + (locTxt(c) ? ' · ' + esc(locTxt(c)) : '') + ' · ' + esc(c.msg) + '</div></div></article>';
+  const dis = busy ? ' disabled' : '';
+  const seg = (cls, key, opts, val) => '<div class="seg ' + cls + '" role="group">' + opts.map(([v, l]) => '<button type="button" data-' + key + '="' + v + '" aria-pressed="' + (val === v) + '"' + dis + '>' + l + '</button>').join('') + '</div>';
+  const shot = '<button type="button" class="shot' + (c.photo ? ' has' : '') + '" data-act="cam"' + dis + ' aria-label="' + (c.photo ? 'ถ่ายรูปใหม่' : 'ถ่ายรูป') + '">' + (c.photo ? '<img src="' + c.photo + '" alt="รูปหน้าจอเครื่อง">' : '<span class="plus">+</span><span class="lbl">ถ่ายรูป</span>') + '</button>';
+  const meta = [c.temp !== '' ? c.temp + ' °C' : '', c.rh !== '' ? c.rh + ' %rH' : '', c.time ? c.date.split('-').reverse().join('.') + ' ' + c.time : '', locTxt(c), c.colorAuto ? 'สีเส้นจากรูป' : ''].filter(Boolean).join(' · ');
+  const reads = c.readings && c.readings.length ? '<div class="reads">ค่าที่อ่านได้: ' + esc(readsTxt(c.readings)) + ' · <b>X̄ ' + esc(Number(c.v1).toFixed(1)) + ' / ' + esc(Number(c.v2).toFixed(1)) + '</b></div>' : '';
+  const kmBad = c.km !== '' && isNaN(parseKm(c.km));
+  const acts = c.status === 'dup' ? '<button type="button" data-act="force">บันทึกซ้ำ</button><button type="button" data-act="drop">ลบจุดนี้</button>'
+    : '<button type="button" class="primary" data-act="save"' + (cardReady(c) ? '' : ' disabled') + '>' + (busy ? 'กำลังบันทึก…' : c.status === 'error' ? 'ลองบันทึกอีกครั้ง' : 'บันทึก') + '</button><button type="button" data-act="drop"' + dis + '>ลบ</button>';
+  return '<article class="pt" data-cid="' + c.cid + '"><div class="ph">' + shot + '<button type="button" class="gal" data-act="gal"' + dis + '>เลือกภาพจากคลัง</button></div><div>' +
+    '<div class="top"><b>จุดใหม่</b><span class="st ' + stCls(c) + '">' + esc(c.msg) + '</span></div>' +
+    '<div class="segs">' + seg('side', 's', [['LT', 'ซ้ายทาง'], ['RT', 'ขวาทาง']], c.side) + seg('color', 'c', [['สีขาว', 'สีขาว'], ['สีเหลือง', 'สีเหลือง']], c.color) + '</div>' +
+    '<label class="km">กม. ที่ตรวจวัด (ไม่บังคับ)<input data-f="km" inputmode="decimal" placeholder="เช่น 101+250" value="' + esc(c.km) + '"' + dis + (kmBad ? ' style="border-color:var(--fail)"' : '') + '></label>' +
+    '<div class="vals"><label>RL ค่าเฉลี่ย X̄ (mcd/m²/lx)<input data-f="v1" inputmode="decimal" value="' + esc(c.v1) + '"' + dis + ' placeholder="' + (c.status === 'reading' ? '…' : '') + '"></label><label>Qd ค่าเฉลี่ย X̄ (mcd/m²/lx)<input data-f="v2" inputmode="decimal" value="' + esc(c.v2) + '"' + dis + ' placeholder="' + (c.status === 'reading' ? '…' : '') + '"></label></div>' +
+    reads + (meta ? '<div class="meta">' + esc(meta) + '</div>' : '') +
+    '<div class="verdict ' + resCls(ev.result) + '" data-verdict>' + verdictHtml(c, ev) + '</div>' +
+    '<div class="acts">' + acts + '</div></div></article>';
+}
+function locTxt(c) {
+  if (c.lat !== '' && c.lat != null) return 'พิกัด' + (c.locSrc === 'พิกัดในรูปตอนถ่าย' ? 'จากรูป (ตอนถ่าย)' : c.locSrc === 'มือถือตอนกดบันทึก' ? 'มือถือตอนกดบันทึก' : 'มือถือตอนถ่าย') + ' ' + Number(c.lat).toFixed(5) + ', ' + Number(c.lng).toFixed(5) + (c.acc ? ' ±' + c.acc + ' ม.' : '');
+  if (c.locSrc === 'none-gal') return 'รูปนี้ไม่มีพิกัดฝังไว้';
+  if (c.locSrc === 'none-cam' || c.locSrc === 'none-save') return 'หาตำแหน่งไม่ได้';
+  if (c.status === 'reading') return 'กำลังหาพิกัด…';
+  return c.photo ? '' : 'พิกัดจะบันทึกตอนกดบันทึก';
+}
+function verdictHtml(c, ev) { return (ev.result ? '<b>' + esc(ev.result) + '</b>' : '') + esc(ev.detail) + (!c.side ? ' · เลือกฝั่ง' : '') + (c.km !== '' && isNaN(parseKm(c.km)) ? ' · รูปแบบ กม. ไม่ถูกต้อง' : ''); }
+function renderCard(c) { const el = document.querySelector('[data-cid="' + c.cid + '"]'); if (!el) { renderCards(); return; } if (el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; el.outerHTML = cardHtml(c); }
+function renderCards() {
+  const list = S.cards.filter(c => c.pid === S.pid);
+  $('cards').innerHTML = list.length ? list.map(cardHtml).join('') : '<div class="card empty">กด <b>+ เพิ่มจุดวัด</b> แล้วกดกรอบ <b>+ ถ่ายรูป</b> ในการ์ด ถ่ายหน้าจอเครื่องวัดให้เห็นเส้นจราจรด้านบนหรือด้านล่างเครื่อง ค่า RL, Qd, ค่ารายครั้ง, อุณหภูมิ, วันเวลา และสีเส้นจะขึ้นเอง</div>';
+  renderQbar();
+}
+function renderQbar() {
+  const mine = S.cards.filter(c => c.pid === S.pid);
+  const ready = mine.filter(cardReady).length, sending = mine.filter(c => c.status === 'queued' || c.status === 'saving').length, reading = mine.filter(c => c.status === 'reading').length, other = S.cards.filter(c => c.pid !== S.pid && c.status !== 'saved' && c.status !== 'empty').length;
+  const parts = [reading ? 'กำลังอ่านค่า ' + reading + ' จุด' : '', ready ? 'พร้อมบันทึก <b>' + ready + '</b> จุด' : '', sending ? 'กำลังส่ง ' + sending + ' จุด' : '', other ? 'ค้างในโครงการอื่น ' + other + ' จุด' : ''].filter(Boolean);
+  $('qbar').hidden = !parts.length; $('qText').innerHTML = parts.join(' · ');
+  $('bSaveAll').hidden = ready < 2; $('bSaveAll').textContent = 'บันทึกทั้งหมด ' + ready + ' จุด';
+  const p = proj(); const n = S.meas.filter(m => m.topic === 'RL').length;
+  $('rlInfo').textContent = p ? 'บันทึกแล้ว ' + n + ' จุด · ใช้เกณฑ์' + phase() + ' · ฝั่งที่เลือกด้านขวาจะใช้กับจุดใหม่' : '';
+  document.querySelectorAll('#sideDefault button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === S.side));
+}
+let target = '';
+$('cards').addEventListener('click', e => {
+  const art = e.target.closest('[data-cid]'); if (!art) return; const c = cardById(art.dataset.cid); if (!c) return;
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.s) { c.side = b.dataset.s; S.side = c.side; store.set('side', S.side); }
+  else if (b.dataset.c) { c.color = b.dataset.c; c.colorAuto = false; }
+  else if (b.dataset.act === 'cam') { openCamera(c.cid); return; }
+  else if (b.dataset.act === 'gal') { target = c.cid; $('galIn').click(); return; }
+  else if (b.dataset.act === 'save') {
+    if (!cardReady(c)) return;
+    if (!c.photo) { // พิมพ์ค่าเอง: เก็บพิกัดมือถือ ณ ตอนกดบันทึก
+      c.waitPos = true; queueSave(c);
+      getPos().then(pos => { if (pos) Object.assign(c, { lat: +pos.latitude.toFixed(6), lng: +pos.longitude.toFixed(6), acc: Math.round(pos.accuracy), locSrc: 'มือถือตอนกดบันทึก' }); else c.locSrc = 'none-save'; c.waitPos = false; DB.put(c); renderCard(c); pumpSave(); });
+    } else queueSave(c);
+    toast('บันทึกแล้ว · เพิ่มจุดต่อไปได้เลย'); return;
+  }
+  else if (b.dataset.act === 'force') { queueSave(c, true); return; }
+  else if (b.dataset.act === 'drop') {
+    const drop = () => { S.cards = S.cards.filter(x => x !== c); DB.del(c.cid); renderCards(); };
+    if (!c.photo && c.v1 === '' && c.v2 === '') drop();
+    else confirmBox('ลบจุดนี้?', 'จุดนี้ยังไม่ได้บันทึกขึ้นชีต ถ้าลบแล้วรูปและค่าจะหายจากเครื่อง', 'ลบ').then(ok => { if (ok) drop(); });
+    return;
+  }
+  DB.put(c); renderCard(c); renderQbar();
+});
+$('cards').addEventListener('input', e => {
+  const art = e.target.closest('[data-cid]'); const c = art && cardById(art.dataset.cid); if (!c || !e.target.dataset.f) return;
+  const f = e.target.dataset.f;
+  c[f] = f === 'km' ? e.target.value.trim() : e.target.value.trim().replace(',', '.');
+  if (f !== 'km') { c.edited = true; if (c.status === 'readfail') c.status = 'ready'; }
+  const ev = cardEval(c), v = art.querySelector('[data-verdict]');
+  v.className = 'verdict ' + resCls(ev.result); v.innerHTML = verdictHtml(c, ev);
+  const sb = art.querySelector('[data-act="save"]'); if (sb) sb.disabled = !cardReady(c);
+  DB.put(c); renderQbar();
+});
+$('cards').addEventListener('focusout', e => { const art = e.target.closest('[data-cid]'); const c = art && cardById(art.dataset.cid); if (c) setTimeout(() => renderCard(c), 0); });
+$('sideDefault').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.side = b.dataset.s; store.set('side', S.side); renderQbar(); });
+$('bAddPt').addEventListener('click', () => { const c = newCard(); if (c) setTimeout(() => { const el = document.querySelector('[data-cid="' + c.cid + '"]'); if (el) el.scrollIntoView({ block: 'nearest' }); }, 0); });
+$('camIn').addEventListener('change', () => { const f = $('camIn').files[0]; $('camIn').value = ''; const c = cardById(target); if (f && c) attachPhoto(c, f, 'cam'); });
+$('galIn').addEventListener('change', () => {
+  const fs = [...$('galIn').files]; $('galIn').value = ''; const c = cardById(target); if (!fs.length || !c) return;
+  attachPhoto(c, fs[0], 'gal');
+  fs.slice(1).forEach(f => { const n = newCard(); if (n) attachPhoto(n, f, 'gal'); }); // เลือกหลายภาพ = หลายจุด
+  if (fs.length > 1) toast('เพิ่ม ' + fs.length + ' จุดจากภาพที่เลือก');
+});
+$('bSaveAll').addEventListener('click', () => { const r = S.cards.filter(c => c.pid === S.pid && cardReady(c)); r.slice().reverse().forEach(c => queueSave(c)); toast('บันทึก ' + r.length + ' จุดแล้ว กำลังส่งขึ้นชีต'); });
+window.addEventListener('online', () => { const r = S.cards.filter(c => c.status === 'error' && String(c.msg).includes('เชื่อมต่อ')); r.forEach(c => queueSave(c)); if (r.length) toast('กลับมาออนไลน์ · กำลังส่ง ' + r.length + ' จุดที่ค้าง'); });
+window.addEventListener('beforeunload', e => { if (S.cards.some(c => c.status === 'queued' || c.status === 'saving')) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- กล้องในแอป (เปิดกล้องหลังทันที ไม่ผ่านหน้าเลือกรูป) ---------- */
+let camStream = null;
+function stopCamera() { if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; $('camVideo').srcObject = null; $('cam').hidden = true; }
+function camFail(text) { $('camVideo').hidden = true; $('camShot').disabled = true; $('camMsg').hidden = false; $('camMsgTxt').textContent = text; }
+async function openCamera(cid) {
+  target = cid; $('toast').hidden = true;
+  $('cam').hidden = false; $('camMsg').hidden = true; $('camVideo').hidden = false; $('camShot').disabled = true;
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { camFail('เบราว์เซอร์นี้เปิดกล้องในแอปไม่ได้' + inAppHint()); return; }
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } } });
+    if ($('cam').hidden) { stopCamera(); return; } // กดยกเลิกระหว่างรอ
+    $('camVideo').srcObject = camStream;
+    await $('camVideo').play().catch(() => {});
+    $('camShot').disabled = false;
+  } catch (e) {
+    const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    camFail(denied ? 'ยังไม่ได้อนุญาตให้แอปใช้กล้อง — อนุญาตกล้องในการตั้งค่าเบราว์เซอร์ หรือใช้กล้องของเครื่องแทน' + inAppHint() : 'เปิดกล้องไม่ได้ (' + (e && e.name || 'error') + ')' + inAppHint());
+  }
+}
+$('camShot').addEventListener('click', () => {
+  const v = $('camVideo'), c = cardById(target);
+  if (!v.videoWidth || !c) return;
+  const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight;
+  cv.getContext('2d').drawImage(v, 0, 0);
+  cv.toBlob(b => { stopCamera(); if (b) attachPhoto(c, b, 'cam'); }, 'image/jpeg', 0.9);
+});
+$('camCancel').addEventListener('click', stopCamera);
+$('camGal').addEventListener('click', () => { stopCamera(); $('galIn').click(); });
+$('camNative').addEventListener('click', () => { stopCamera(); $('camIn').click(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cam').hidden) stopCamera(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !$('cam').hidden) stopCamera(); });
+
+/* ---------- เปิดผ่านเบราว์เซอร์ในแอป LINE / Facebook ---------- */
+const UA = navigator.userAgent || '';
+const IN_APP = /\bLine\//i.test(UA) ? 'LINE' : /FBAN|FBAV|FB_IAB/i.test(UA) ? 'Facebook' : /Instagram/i.test(UA) ? 'Instagram' : '';
+function inAppHint() { return IN_APP ? ' · ตอนนี้เปิดผ่าน ' + IN_APP + ' ให้เปิดลิงก์ใน Chrome หรือ Safari แทน' : ''; }
+function renderInApp() {
+  if (!IN_APP) return;
+  const url = API_URL ? location.href.split('#')[0] : (S.boot && S.boot.execUrl);
+  const ext = url && IN_APP === 'LINE' ? url + (url.includes('?') ? '&' : '?') + 'openExternalBrowser=1' : '';
+  $('inappTxt').innerHTML = 'กำลังเปิดผ่าน ' + esc(IN_APP) + ' — กล้องและพิกัดอาจใช้ไม่ได้ ' + (ext ? '<a href="' + esc(ext) + '" target="_top" style="color:inherit;font-weight:700">เปิดใน Chrome / Safari</a>' : 'ให้กดเมนู ⋮ แล้วเลือก "เปิดในเบราว์เซอร์"');
+  $('inapp').hidden = false;
+}
+
+/* ---------- หัวข้ออื่น (IRI / FWD / ลื่นไถล) ---------- */
+let otherPhoto = '';
+function renderTopicBtns() {
+  $('topicBtns').innerHTML = Object.keys(TOPICS).map(k => '<button type="button" data-t="' + k + '" aria-pressed="' + (k === S.topic) + '"><b class="l">' + esc(TOPICS[k].name) + '</b><b class="s">' + esc(TOPICS[k].short) + '</b><span>' + esc(TOPICS[k].tool) + '</span></button>').join('');
+}
+function defaultSub(t) { const p = proj(); if ((t === 'IRI' || t === 'FWD') && p && p.surface === 'คอนกรีต') return 'ผิวคอนกรีต'; return TOPICS[t].subs[0]; }
+function refreshForm() {
+  const isRL = S.topic === 'RL';
+  $('rlPanel').hidden = !isRL; $('fRec').hidden = isRL;
+  if (isRL) { renderQbar(); return; }
+  const t = TOPICS[S.topic];
+  const keep = $('rSub').value;
+  $('rSub').innerHTML = t.subs.map(s => '<option>' + esc(s) + '</option>').join('');
+  $('rSub').value = t.subs.includes(keep) && $('rSub').dataset.t === S.topic ? keep : defaultSub(S.topic);
+  $('rSub').dataset.t = S.topic;
+  $('lV1').textContent = t.v1 + ' (' + t.u1 + ')' + (S.topic === 'FWD' ? ' – ปรับเป็นแรงมาตรฐานแล้ว' : S.topic === 'SKID' ? ' – เฉลี่ยและปรับอุณหภูมิแล้ว' : '');
+  $('wV2').hidden = !t.v2; if (t.v2) $('lV2').textContent = t.v2 + ' (' + t.u2 + ')';
+  $('wKmTo').hidden = S.topic !== 'IRI';
+  updateVerdict();
+}
+function formData() {
+  const loc = $('rLoc').value.split(/[,\s]+/).filter(Boolean);
+  return { pid: S.pid, topic: S.topic, sub: $('rSub').value, date: $('rDate').value, kmFrom: $('rKmFrom').value, kmTo: S.topic === 'IRI' ? $('rKmTo').value : '', lane: $('rLane').value, side: $('rSide').value, v1: $('rV1').value.trim().replace(',', '.'), v2: TOPICS[S.topic].v2 ? $('rV2').value.trim().replace(',', '.') : '', temp: $('rTemp').value.trim().replace(',', '.'), lat: loc[0] || '', lng: loc[1] || '', note: $('rNote').value.trim() };
+}
+function updateVerdict() {
+  if (S.topic === 'RL') return;
+  const m = formData(), el = $('verdict');
+  if (!S.pid) { el.className = 'verdict'; el.textContent = 'เลือกโครงการก่อนบันทึก'; return; }
+  if (m.v1 === '' && m.sub !== 'ยกเว้นการวัด') { el.className = 'verdict'; el.textContent = 'ใส่ค่าที่วัดได้เพื่อดูผลเทียบเกณฑ์'; return; }
+  if (m.v1 !== '' && isNaN(Number(m.v1))) { el.className = 'verdict fail'; el.textContent = 'ค่าที่ใส่ไม่ใช่ตัวเลข'; return; }
+  const ev = evaluateOne(m, crits(), proj());
+  el.className = 'verdict ' + resCls(ev.result); el.innerHTML = '<b>' + esc(ev.result) + '</b>' + esc(ev.detail);
+}
+async function saveRecord(e) {
+  e.preventDefault();
+  if (!S.pid) { toast('กรุณาเลือกโครงการก่อน', true); return; }
+  const m = formData();
+  if (m.v1 === '' && m.sub !== 'ยกเว้นการวัด') { $('rV1').focus(); toast('กรุณาใส่ค่า ' + TOPICS[S.topic].v1, true); return; }
+  if (!m.kmFrom) { $('rKmFrom').focus(); toast('กรุณาใส่ กม. ของจุดวัด', true); return; }
+  if (otherPhoto) m.photoData = otherPhoto;
+  $('bSave').disabled = true;
+  try {
+    const saved = await guarded(() => call('saveMeasurement', withCode(m)));
+    S.meas.push(saved); renderRecent();
+    ['rV1', 'rV2', 'rTemp', 'rNote'].forEach(id => $(id).value = ''); $('rPhoto').value = ''; otherPhoto = ''; updateVerdict();
+    toast('บันทึกแล้ว · ' + saved.result);
+  } catch (err) {} finally { $('bSave').disabled = false; }
+}
+function renderRecent() {
+  const list = S.meas.filter(m => m.topic === S.topic).slice().sort((a, b) => (Number(b.point) || 0) - (Number(a.point) || 0)).slice(0, 15);
+  const isRL = S.topic === 'RL';
+  $('recent').innerHTML = list.length ? '<table class="stack"><thead><tr><th>จุดที่</th><th>' + (isRL ? 'ฝั่ง · สี' : 'ประเภท · กม.') + '</th><th>ค่า</th><th>ผล</th><th>ผู้ตรวจวัด</th><th></th></tr></thead><tbody>' +
+    list.map(m => '<tr><td>' + esc(m.point) + '</td><td>' + (isRL ? esc(sideTxt(m.side) + ' · ' + m.sub + (m.kmFrom !== '' && m.kmFrom != null ? ' · กม. ' + fmtKm(m.kmFrom) : '')) : esc(m.sub + ' · ' + fmtKm(m.kmFrom) + (m.kmTo !== '' && m.kmTo != null ? '–' + fmtKm(m.kmTo) : ''))) + '</td><td>' + esc(fmtN(m.v1)) + (m.v2 !== '' && m.v2 != null ? ' / ' + esc(fmtN(m.v2)) : '') + '</td><td>' + chip(m.result) + '</td><td>' + esc(m.by) + '</td><td>' + (S.user && m.code === S.user.code ? '<button type="button" class="del" data-del="' + esc(m.id) + '">ลบ</button>' : '') + '</td></tr>').join('') + '</tbody></table>'
+    : '<div class="empty">ยังไม่มีข้อมูล' + esc(TOPICS[S.topic].short) + 'ในโครงการนี้</div>';
+}
+
+/* ---------- นำเข้าไฟล์ ---------- */
+const MAPF = [['kmFrom', 'กม. / ระยะ (เริ่ม) *'], ['kmTo', 'กม. สิ้นสุด'], ['v1', 'ค่าที่ 1 *'], ['v1b', 'เฉลี่ยค่าที่ 1 กับคอลัมน์'], ['v2', 'ค่าที่ 2'], ['lane', 'ช่องจราจร'], ['lat', 'ละติจูด'], ['lng', 'ลองจิจูด'], ['temp', 'อุณหภูมิ'], ['note', 'หมายเหตุ']];
+const GUESS = {
+  kmFrom: /^(km|กม|chain|ch\b|station|sta\b|from|start|begin|dist|ระยะ|เริ่ม|location)/i, kmTo: /^(to\b|end|สิ้นสุด|ถึง)|(_to|\bto)$/i,
+  v1: { RL: /^(rl|r_l|retro)/i, IRI: /iri/i, FWD: /^(d0|d1|df1|def\w*\s*1|deflection)/i, SKID: /(bpn|srt|ptv|pendulum|skid)/i },
+  v2: { RL: /^qd/i, FWD: /(load|force|kn)/i },
+  lane: /(lane|ช่อง)/i, lat: /^lat/i, lng: /^(lon|lng)/i, temp: /(temp|อุณหภูมิ|°c)/i, note: /(remark|note|หมายเหตุ)/i };
+function parseCSV(text) {
+  text = text.replace(/^﻿/, '');
+  const first = text.split(/\r?\n/).slice(0, 40).join('\n');
+  const cnt = d => first.split(d).length - 1;
+  const delim = [',', ';', '\t'].sort((a, b) => cnt(b) - cnt(a))[0];
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === delim) { row.push(cell.trim()); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell.trim()); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell.trim()); rows.push(row); }
+  return rows.filter(r => r.some(c => c !== ''));
+}
+const isNum = s => (s !== '' && !isNaN(Number(String(s).replace(',', '.')))) || /^\d+\+\d+/.test(s);
+function guessHeader(rows) {
+  for (let i = 0; i < Math.min(rows.length - 1, 30); i++) {
+    const r = rows[i], nx = rows[i + 1];
+    const txt = r.filter(c => c !== '' && !isNum(c)).length, num = nx.filter(isNum).length;
+    if (r.length >= 2 && txt >= 2 && txt >= r.length / 2 && num >= 2) return i;
+  }
+  return 0;
+}
+function readFileText(file) {
+  const rd = enc => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(new Error('อ่านไฟล์ไม่ได้')); fr.readAsText(file, enc); });
+  return rd('utf-8').then(t => t.includes(String.fromCharCode(0xFFFD)) ? rd('windows-874') : t);
+}
+async function onImportFile() {
+  const f = $('iFile').files[0]; if (!f) return;
+  try { const rows = parseCSV(await readFileText(f)); if (rows.length < 2) throw new Error('ไม่พบข้อมูลในไฟล์'); S.csv = { name: f.name, rows, head: guessHeader(rows) }; renderMapping(true); }
+  catch (e) { toast(e.message, true); }
+}
+const iTopic = () => $('iTopic').value;
+function renderMapping(guess) {
+  const c = S.csv; if (!c) return;
+  const head = c.rows[c.head], t = iTopic(), saved = store.get('map.' + t, null);
+  const opts = '<option value="">– ไม่ใช้ –</option>' + head.map((h, i) => '<option value="' + i + '">' + esc((h || 'คอลัมน์ ' + (i + 1)) + ' (' + (c.rows[c.head + 1] ? c.rows[c.head + 1][i] || '' : '') + ')') + '</option>').join('');
+  const fields = MAPF.filter(([k]) => !(k === 'v2' && !TOPICS[t].v2));
+  $('iMapGrid').innerHTML = '<label>แถวหัวตาราง<select id="iHead">' + c.rows.slice(0, 30).map((r, i) => '<option value="' + i + '"' + (i === c.head ? ' selected' : '') + '>แถว ' + (i + 1) + ': ' + esc(r.slice(0, 4).join(' | ').slice(0, 60)) + '</option>').join('') + '</select></label>' +
+    fields.map(([k, l]) => '<label>' + esc(k === 'v1' ? TOPICS[t].v1 + ' (' + TOPICS[t].u1 + ') *' : k === 'v1b' ? 'เฉลี่ย ' + TOPICS[t].v1 + ' กับคอลัมน์ (เช่น ล้อซ้าย/ขวา)' : k === 'v2' ? TOPICS[t].v2 + ' (' + TOPICS[t].u2 + ')' : l) + '<select data-k="' + k + '">' + opts + '</select></label>').join('');
+  $('iMapCard').hidden = false;
+  $('iMapGrid').querySelectorAll('select[data-k]').forEach(sel => {
+    const k = sel.dataset.k; let idx = -1;
+    if (saved && saved.headSig === head.join('|') && saved[k] != null) idx = saved[k];
+    else if (guess) {
+      const re = k === 'v1' || k === 'v2' ? (GUESS[k][t] || null) : GUESS[k];
+      if (k === 'v1b') { const all = head.map((h, i) => GUESS.v1[t].test(h) ? i : -1).filter(i => i >= 0); idx = t === 'IRI' && all.length >= 2 ? all[1] : -1; }
+      else if (re) idx = head.findIndex(h => re.test(String(h).trim()));
+    }
+    sel.value = idx >= 0 ? String(idx) : '';
+  });
+  renderImportPreview();
+}
+function mapping() { const m = {}; $('iMapGrid').querySelectorAll('select[data-k]').forEach(s => m[s.dataset.k] = s.value === '' ? -1 : Number(s.value)); return m; }
+function buildImportRows() {
+  const c = S.csv, m = mapping(), unit = $('iUnit').value, t = iTopic();
+  const get = (r, k) => m[k] >= 0 ? (r[m[k]] || '').trim() : '';
+  const num = s => s === '' ? '' : Number(String(s).replace(',', '.'));
+  const rows = [], bad = []; let skipped = 0;
+  c.rows.slice(c.head + 1).forEach((r, i) => {
+    const line = c.head + i + 2;
+    let v1 = num(get(r, 'v1')); const v1b = num(get(r, 'v1b'));
+    if (v1 !== '' && v1b !== '' && !isNaN(v1) && !isNaN(v1b)) v1 = Math.round((v1 + v1b) / 2 * 1000) / 1000;
+    const kmF = parseKm(get(r, 'kmFrom'), unit), kmT = parseKm(get(r, 'kmTo'), unit);
+    if (v1 === '' || isNaN(v1)) { if ($('iSkip').checked) { skipped++; return; } bad.push(line + ': ไม่มีค่า ' + TOPICS[t].v1); return; }
+    if (kmF === '' || isNaN(kmF)) { bad.push(line + ': กม. ไม่ถูกต้อง'); return; }
+    const o = { line, kmFrom: Math.round(kmF * 1e6) / 1e6, kmTo: kmT === '' || isNaN(kmT) ? '' : Math.round(kmT * 1e6) / 1e6, v1, v2: TOPICS[t].v2 ? num(get(r, 'v2')) : '', lane: get(r, 'lane'), lat: num(get(r, 'lat')), lng: num(get(r, 'lng')), temp: num(get(r, 'temp')), note: get(r, 'note'), side: '' };
+    ['v2', 'lat', 'lng', 'temp'].forEach(k => { if (o[k] !== '' && isNaN(o[k])) o[k] = ''; });
+    rows.push(o);
+  });
+  return { rows, bad, skipped };
+}
+function renderImportPreview() {
+  const c = S.csv; if (!c) return;
+  const t = iTopic(), sub = $('iSub').value, p = proj();
+  const { rows, bad, skipped } = buildImportRows();
+  const ev = rows.map(r => evaluateOne({ topic: t, sub, v1: r.v1, v2: r.v2 }, crits(), p));
+  const pass = ev.filter(e => e.result === 'ผ่าน').length, fail = ev.filter(e => e.result === 'ไม่ผ่าน').length;
+  $('iPrev').innerHTML = '<div class="card"><h3>ตรวจก่อนนำเข้า: ' + esc(c.name) + '</h3><p>พร้อมนำเข้า <b>' + rows.length.toLocaleString() + '</b> แถว · ผ่าน ' + pass + ' · ไม่ผ่าน ' + fail + (skipped ? ' · ข้าม ' + skipped + ' แถวที่ไม่มีค่า' : '') + (bad.length ? ' · <span style="color:var(--fail)">มีปัญหา ' + bad.length + ' แถว</span>' : '') + '</p>' +
+    (bad.length ? '<p class="hint" style="color:var(--fail)">' + bad.slice(0, 5).map(esc).join('<br>') + '</p>' : '') +
+    '<div class="scroll"><table class="stack"><thead><tr><th>แถวในไฟล์</th><th>กม.</th><th>' + esc(TOPICS[t].v1) + '</th>' + (TOPICS[t].v2 ? '<th>' + esc(TOPICS[t].v2) + '</th>' : '') + '<th>พิกัด</th><th>ผล</th></tr></thead><tbody>' +
+    rows.slice(0, 8).map((r, i) => '<tr><td>' + r.line + '</td><td>' + esc(fmtKm(r.kmFrom)) + (r.kmTo !== '' ? '–' + esc(fmtKm(r.kmTo)) : '') + '</td><td>' + esc(fmtN(r.v1, 3)) + '</td>' + (TOPICS[t].v2 ? '<td>' + esc(fmtN(r.v2)) + '</td>' : '') + '<td>' + (r.lat !== '' ? esc(r.lat + ', ' + r.lng) : '–') + '</td><td>' + chip(ev[i].result) + '</td></tr>').join('') + '</tbody></table></div>' +
+    (rows.length > 8 ? '<p class="hint">แสดง 8 แถวแรกจาก ' + rows.length.toLocaleString() + ' แถว</p>' : '') +
+    '<div class="row" style="margin-top:12px"><button type="button" class="primary" id="bImport"' + (!rows.length || bad.length || !S.pid ? ' disabled' : '') + '>นำเข้า ' + rows.length.toLocaleString() + ' แถว เข้าโครงการ ' + esc(S.pid) + '</button></div>' +
+    (bad.length ? '<p class="hint">แก้การจับคู่คอลัมน์หรือหน่วยระยะ จนไม่มีแถวที่มีปัญหา จึงจะนำเข้าได้</p>' : '') + '</div>';
+}
+async function doImport(force) {
+  const c = S.csv, t = iTopic(), { rows } = buildImportRows();
+  const m = mapping(); m.headSig = c.rows[c.head].join('|'); store.set('map.' + t, m);
+  try {
+    const r = await guarded(() => call('importMeasurements', withCode({ pid: S.pid, topic: t, sub: $('iSub').value, date: $('iDate').value, fileName: c.name, force: !!force, rows })));
+    toast('นำเข้าแล้ว ' + r.count + ' แถว · ผ่าน ' + r.pass + ' · ไม่ผ่าน ' + r.fail);
+    S.csv = null; $('iFile').value = ''; $('iMapCard').hidden = true; $('iPrev').innerHTML = '';
+    await loadProject();
+  } catch (e) {
+    if (String(e.message).includes('DUPLICATE') && await confirmBox('ไฟล์นี้เคยนำเข้าแล้ว', 'ไฟล์ "' + c.name + '" เคยนำเข้าในโครงการนี้แล้ว ถ้านำเข้าอีกครั้งข้อมูลจะซ้ำกัน ต้องการนำเข้าซ้ำหรือไม่?', 'นำเข้าซ้ำ')) doImport(true);
+  }
+}
+
+/* ---------- ภาพรวม ---------- */
+async function renderDash() {
+  const sum = await guarded(() => call('getSummary'));
+  const pById = Object.fromEntries(S.boot.projects.map(p => [p.id, p]));
+  const rows = sum.filter(s => S.dashScope === 'all' || (S.dashScope === 'proj' ? s.pid === S.pid : pById[s.pid] && (pById[s.pid].trip || 'ไม่ระบุทริป') === S.trip));
+  const pName = id => pById[id] ? (pById[id].seq !== '' ? pById[id].seq + '. ' : '') + pById[id].name : id;
+  const tot = rows.reduce((a, s) => ({ n: a.n + s.n, pass: a.pass + s.pass, fail: a.fail + s.fail }), { n: 0, pass: 0, fail: 0 });
+  const judged = tot.pass + tot.fail, pct = judged ? Math.round(tot.pass / judged * 100) : null;
+  const scopeTxt = S.dashScope === 'all' ? 'ทุกทริป' : S.dashScope === 'proj' ? 'โครงการนี้' : S.trip;
+  $('dTitle').textContent = pct == null ? 'ภาพรวม' + scopeTxt + ': ยังไม่มีข้อมูลที่ตัดสินได้' : scopeTxt + ': ผ่านเกณฑ์ ' + pct + '%' + (tot.fail ? ' · ไม่ผ่าน ' + tot.fail.toLocaleString() + ' จุด' : '');
+  $('kpis').innerHTML = [['accent', pct == null ? '–' : pct + '%', 'ผ่านเกณฑ์ (ของจุดที่ตัดสินได้)'], ['', tot.n.toLocaleString(), 'จุดวัดทั้งหมด'], ['', tot.fail.toLocaleString(), 'จุดไม่ผ่าน'], ['', new Set(rows.map(s => s.pid)).size, 'โครงการที่มีข้อมูล']]
+    .map(([c, b, s]) => '<div class="' + c + '"><b>' + esc(b) + '</b><span>' + esc(s) + '</span></div>').join('');
+  $('dTopics').innerHTML = Object.keys(TOPICS).map(k => {
+    const t = TOPICS[k], rs = rows.filter(s => s.topic === k);
+    if (!rs.length) return '<div class="card"><h3>' + esc(t.name) + '</h3><div class="empty">ยังไม่มีข้อมูล</div></div>';
+    return '<div class="card"><h3>' + esc(t.name) + '</h3><div class="scroll"><table class="stack"><thead><tr><th>โครงการ</th><th>ประเภท</th><th>ผ่าน / ไม่ผ่าน</th><th>จุด</th><th>ผ่าน %</th><th>เฉลี่ย ' + esc(t.v1) + '</th><th>ต่ำสุด–สูงสุด</th></tr></thead><tbody>' +
+      rs.map(s => { const j = s.pass + s.fail; return '<tr><td>' + esc(pName(s.pid)) + '</td><td>' + esc(s.sub) + '</td><td><div class="bar" title="ผ่าน ' + s.pass + ' ไม่ผ่าน ' + s.fail + ' อื่น ๆ ' + s.other + '"><i class="p" style="width:' + (s.pass / s.n * 100) + '%"></i><i class="f" style="width:' + (s.fail / s.n * 100) + '%"></i><i class="o" style="width:' + (s.other / s.n * 100) + '%"></i></div></td><td class="n">' + s.n + '</td><td class="n">' + (j ? Math.round(s.pass / j * 100) + '%' : '–') + '</td><td class="n">' + esc(fmtN(s.avg)) + '</td><td class="n">' + esc(fmtN(s.min) + '–' + fmtN(s.max)) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+  }).join('');
+}
+
+/* ---------- แผนที่ ---------- */
+let map, layer;
+function renderMap() {
+  $('mTopics').innerHTML = [['ALL', 'ทุกหัวข้อ']].concat(Object.keys(TOPICS).map(k => [k, TOPICS[k].short])).map(([k, l]) => '<button type="button" data-mt="' + k + '" aria-pressed="' + (S.mapTopic === k) + '">' + esc(l) + '</button>').join('');
+  if (typeof L === 'undefined') { $('map').innerHTML = '<div class="empty">โหลดแผนที่ไม่ได้ (ไม่มีอินเทอร์เน็ต)</div>'; return; }
+  if (!map) { map = L.map('map', { preferCanvas: true }).setView([18.8, 99.9], 7); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map); layer = L.layerGroup().addTo(map); }
+  setTimeout(() => map.invalidateSize(), 50);
+  layer.clearLayers();
+  const col = r => r === 'ผ่าน' ? '#18a058' : r === 'ไม่ผ่าน' ? '#d8392d' : '#8a8c8f';
+  const pts = S.meas.filter(m => m.lat !== '' && m.lng !== '' && m.lat != null && (S.mapTopic === 'ALL' || m.topic === S.mapTopic));
+  pts.forEach(m => {
+    const t = TOPICS[m.topic];
+    const html = '<b>' + esc(t.name) + ' · จุดที่ ' + esc(m.point) + '</b><br>' + esc(m.sub) + (m.side ? ' · ' + esc(sideTxt(m.side)) : '') + (m.kmFrom !== '' ? ' · กม. ' + esc(fmtKm(m.kmFrom)) : '') + '<br>' + esc(t.v1) + ' ' + esc(fmtN(m.v1, 3)) + (m.v2 !== '' ? ' · ' + esc(t.v2) + ' ' + esc(fmtN(m.v2)) : '') + '<br>' + esc(m.result) + ' — ' + esc(m.detail) + '<br>' + esc(m.date) + ' ' + esc(m.time || '') + ' · ' + esc(m.by) + (m.photo && m.photo !== 'demo' ? '<br><a href="' + esc(m.photo) + '" target="_blank" rel="noopener">ดูรูป</a>' : '');
+    L.circleMarker([m.lat, m.lng], { radius: 7, color: '#fff', weight: 1.5, fillColor: col(m.result), fillOpacity: .95 }).bindPopup(html).addTo(layer);
+  });
+  $('mCount').textContent = pts.length + ' จุดที่มีพิกัด จาก ' + S.meas.filter(m => S.mapTopic === 'ALL' || m.topic === S.mapTopic).length + ' จุด';
+  if (pts.length) map.fitBounds(L.latLngBounds(pts.map(m => [m.lat, m.lng])).pad(0.15));
+}
+
+/* ---------- รายงาน ---------- */
+function critText(topic, sub, p) {
+  const t = TOPICS[topic];
+  return [t.v1, t.v2].filter(Boolean).map(ind => {
+    if (topic === 'FWD' && ind === 'D0' && p && p.d0 !== '' && p.d0 != null) return 'D0 ≤ ' + p.d0 + ' (โครงการ)';
+    const c = crits().find(x => x.topic === topic && x.ind === ind && x.sub === sub) || crits().find(x => x.topic === topic && x.ind === ind && x.sub === 'ทั้งหมด');
+    return c && c.val !== '' && c.val != null ? ind + ' ' + (c.op === '>=' ? '≥' : '≤') + ' ' + c.val : '';
+  }).filter(Boolean).join(', ') || (topic === 'IRI' && sub === 'ยกเว้นการวัด' ? 'ยกเว้น' : 'ยังไม่กำหนด');
+}
+function renderReport() {
+  const p = proj();
+  if (!p) { $('report').innerHTML = '<div class="empty">เลือกโครงการก่อน</div>'; return; }
+  const sum = summarize(S.meas), fails = S.meas.filter(m => m.result === 'ไม่ผ่าน'), rl = S.meas.filter(m => m.topic === 'RL');
+  const dates = S.meas.map(m => m.date).filter(Boolean).sort(), people = [...new Set(S.meas.map(m => m.by).filter(Boolean))];
+  const kv = [['ทริป', p.trip], ['ลำดับ', p.seq], ['ทล.', p.hwy], ['สำนัก', p.bureau], ['ผู้รับจ้าง', p.contractor], ['ช่วง กม.', fmtKm(p.kmFrom) + (p.kmTo !== '' ? ' – ' + fmtKm(p.kmTo) : '')], ['ระยะทางรวม', p.length !== '' ? fmtN(p.length, 3) + ' กม.' : ''], ['จังหวัด / เขต / ภาค', [p.province, p.district, p.region].filter(Boolean).join(' / ')], ['นายช่าง', p.engineer], ['% ผลงาน', p.progress !== '' ? fmtN(p.progress) + '%' + (p.progressDate ? ' (ณ ' + p.progressDate + ')' : '') : ''], ['เกณฑ์สีตีเส้น', phase()], ['ช่วงวันที่วัด', dates.length ? dates[0] + (dates[0] !== dates[dates.length - 1] ? ' ถึง ' + dates[dates.length - 1] : '') : ''], ['ผู้ตรวจวัด', people.join(', ')]];
+  $('report').innerHTML = '<div class="card"><h2>รายงานผลการตรวจวัด: ' + esc(p.name) + '</h2><div class="rhead">' + kv.map(([k, v]) => '<div><span>' + esc(k) + ':</span> ' + esc(v || '–') + '</div>').join('') + '</div></div>' +
+    '<div class="card"><h3>สรุปรายหัวข้อ</h3><div class="scroll"><table class="stack" id="tSum"><thead><tr><th>หัวข้อ</th><th>ประเภท</th><th>จุด</th><th>ผ่าน</th><th>ไม่ผ่าน</th><th>อื่น ๆ</th><th>ผ่าน %</th><th>เฉลี่ย</th><th>ต่ำสุด</th><th>สูงสุด</th><th>หน่วย</th><th>เกณฑ์</th></tr></thead><tbody>' +
+    (sum.length ? sum.map(s => { const t = TOPICS[s.topic], j = s.pass + s.fail; return '<tr><td>' + esc(t.short) + '</td><td>' + esc(s.sub) + '</td><td class="n">' + s.n + '</td><td class="n">' + s.pass + '</td><td class="n">' + s.fail + '</td><td class="n">' + s.other + '</td><td class="n">' + (j ? Math.round(s.pass / j * 100) + '%' : '–') + '</td><td class="n">' + esc(fmtN(s.avg)) + '</td><td class="n">' + esc(fmtN(s.min)) + '</td><td class="n">' + esc(fmtN(s.max)) + '</td><td>' + esc(t.u1) + '</td><td>' + esc(critText(s.topic, s.sub, p)) + '</td></tr>'; }).join('') : '<tr><td colspan="12" class="empty">ยังไม่มีข้อมูล</td></tr>') + '</tbody></table></div></div>' +
+    (rl.length ? '<div class="card"><h3>จุดตรวจวัดสีตีเส้นทั้งหมด (' + rl.length + ' จุด)</h3><div class="scroll"><table class="stack" id="tRL"><thead><tr><th>จุดที่</th><th>ฝั่ง</th><th>กม.</th><th>สีเส้น</th><th>RL (X̄)</th><th>Qd (X̄)</th><th>ค่ารายครั้ง</th><th>อุณหภูมิ</th><th>วัน-เวลาบนเครื่อง</th><th>ผล</th><th>ผู้ตรวจวัด</th></tr></thead><tbody>' +
+      rl.map(m => '<tr><td>' + esc(m.point) + '</td><td>' + esc(sideTxt(m.side)) + '</td><td>' + esc(fmtKm(m.kmFrom)) + '</td><td>' + esc(m.sub) + '</td><td class="n">' + esc(fmtN(m.v1)) + '</td><td class="n">' + esc(fmtN(m.v2)) + '</td><td>' + esc(m.reads || '') + '</td><td class="n">' + esc(m.temp !== '' ? m.temp + ' °C' : '') + '</td><td>' + esc(m.date + ' ' + (m.time || '')) + '</td><td>' + esc(m.result) + '</td><td>' + esc(m.by) + '</td></tr>').join('') + '</tbody></table></div></div>' : '') +
+    '<div class="card"><h3>จุดที่ไม่ผ่านเกณฑ์ (' + fails.length + ' จุด)</h3><div class="scroll"><table class="stack" id="tFail"><thead><tr><th>หัวข้อ</th><th>จุดที่</th><th>ประเภท</th><th>ตำแหน่ง</th><th>ค่าที่วัด</th><th>รายละเอียด</th><th>วันที่</th></tr></thead><tbody>' +
+    (fails.length ? fails.map(m => '<tr><td>' + esc(TOPICS[m.topic].short) + '</td><td>' + esc(m.point) + '</td><td>' + esc(m.sub) + '</td><td>' + esc([sideTxt(m.side), m.kmFrom !== '' ? 'กม. ' + fmtKm(m.kmFrom) + (m.kmTo !== '' && m.kmTo != null ? '–' + fmtKm(m.kmTo) : '') : ''].filter(Boolean).join(' · ')) + '</td><td class="n">' + esc(fmtN(m.v1, 3)) + (m.v2 !== '' && m.v2 != null ? ' / ' + esc(fmtN(m.v2)) : '') + '</td><td>' + esc(m.detail) + '</td><td>' + esc(m.date) + '</td></tr>').join('') : '<tr><td colspan="7" class="empty">ไม่มีจุดที่ไม่ผ่าน</td></tr>') + '</tbody></table></div></div>' +
+    '<p class="hint">ผลผ่าน/ไม่ผ่านคำนวณตามเกณฑ์ในชีต "เกณฑ์" · พิมพ์จากแอป ' + esc(today()) + '</p>';
+}
+const tableToTSV = id => { const t = $(id); return t ? [...t.rows].map(r => [...r.cells].map(c => c.textContent.replace(/\s+/g, ' ').trim()).join('\t')).join('\n') : ''; };
+
+/* ---------- เกณฑ์ ---------- */
+function renderCrit() {
+  $('critTable').innerHTML = '<table class="stack"><thead><tr><th>หัวข้อ</th><th>ประเภทย่อย</th><th>ตัวชี้วัด</th><th>เกณฑ์</th><th>หน่วย</th><th>ที่มา</th><th>สถานะ</th></tr></thead><tbody>' +
+    crits().map(c => '<tr><td>' + esc(TOPICS[c.topic] ? TOPICS[c.topic].short : c.topic) + '</td><td>' + esc(c.sub) + '</td><td>' + esc(c.ind) + '</td><td class="n">' + (c.val === '' || c.val == null ? 'ยังไม่กำหนด' : esc((c.op === '>=' ? '≥ ' : '≤ ') + c.val)) + '</td><td>' + esc(c.unit) + '</td><td>' + esc(c.src) + '</td><td>' + '<span class="chip ' + (String(c.status).includes('ต้องยืนยัน') ? 'fail' : 'pass') + '">' + esc(c.status) + '</span></td></tr>').join('') + '</tbody></table>';
+}
+
+/* ---------- มุมมอง ---------- */
+let view = 'record';
+function renderCurrentView() {
+  if (view === 'dash') renderDash().catch(() => {});
+  else if (view === 'map') renderMap();
+  else if (view === 'report') renderReport();
+  else if (view === 'crit') renderCrit();
+  else if (view === 'import' && S.csv) renderImportPreview();
+}
+function show(v) { view = v; document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v)); document.querySelectorAll('.view').forEach(s => s.hidden = s.id !== 'v-' + v); renderCurrentView(); }
+
+/* ---------- ผูกเหตุการณ์ ---------- */
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
+$('tSel').addEventListener('change', () => { S.trip = $('tSel').value; S.pid = ''; renderPicker(); loadProject().catch(() => {}); });
+$('pSel').addEventListener('change', () => { S.pid = $('pSel').value; store.set('pid', S.pid); loadProject().catch(() => {}); });
+$('bPMore').addEventListener('click', async () => {
+  const v = await modal('จัดการโครงการ', '<p class="hint" style="margin-top:0">เพิ่มรายชื่อโครงการทีละมาก ๆ ได้โดยวางแถวลงชีต "โครงการ" แล้วกด โหลดข้อมูลใหม่ในแท็บเกณฑ์</p>', [{ label: 'ปิด', value: '' }, { label: '+ เพิ่มโครงการ', value: 'new' }, { label: 'แก้ไขโครงการนี้', value: 'edit', primary: true }]);
+  if (v === 'new') editProject(null).catch(() => {}); else if (v === 'edit' && proj()) editProject(proj()).catch(() => {});
+});
+$('topicBtns').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.topic = b.dataset.t; store.set('topic', S.topic); renderTopicBtns(); refreshForm(); renderRecent(); });
+$('fRec').addEventListener('input', updateVerdict);
+$('fRec').addEventListener('submit', saveRecord);
+$('rPhoto').addEventListener('change', async () => { const f = $('rPhoto').files[0]; otherPhoto = ''; if (!f) return; try { const img = await loadImg(URL.createObjectURL(f)); otherPhoto = toJpeg(img, 1600); } catch (e) { toast(e.message, true); } });
+$('bGps').addEventListener('click', async () => { $('bGps').disabled = true; const c = await getPos(); $('bGps').disabled = false; if (c) { $('rLoc').value = c.latitude.toFixed(6) + ', ' + c.longitude.toFixed(6); toast('ได้ตำแหน่งแล้ว (±' + Math.round(c.accuracy) + ' ม.)'); } else toast('หาตำแหน่งไม่ได้ — อนุญาตตำแหน่งในเบราว์เซอร์ หรือวางพิกัดจาก Google Maps', true); });
+$('recent').addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const m = S.meas.find(x => x.id === b.dataset.del); if (!m) return;
+  if (!await confirmBox('ลบรายการนี้?', TOPICS[m.topic].short + ' จุดที่ ' + m.point + ' · ' + m.sub + ' · ค่า ' + fmtN(m.v1) + ' จะถูกลบออกจากชีต และย้อนกลับไม่ได้', 'ลบ')) return;
+  try { await guarded(() => call('deleteMeasurement', withCode({ id: m.id }))); S.meas = S.meas.filter(x => x.id !== m.id); renderRecent(); renderQbar(); toast('ลบแล้ว'); } catch (err) {}
+});
+$('iTopic').addEventListener('change', () => { fillImpSubs(); renderMapping(true); });
+['iSub', 'iUnit', 'iSkip'].forEach(id => $(id).addEventListener('change', renderImportPreview));
+$('iFile').addEventListener('change', onImportFile);
+$('iMapGrid').addEventListener('change', e => { if (e.target.id === 'iHead') { S.csv.head = Number(e.target.value); renderMapping(true); } else renderImportPreview(); });
+$('iPrev').addEventListener('click', e => { if (e.target.id === 'bImport') doImport(false); });
+$('dScope').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.dashScope = b.dataset.sc; $('dScope').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderDash().catch(() => {}); });
+$('mTopics').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.mapTopic = b.dataset.mt; renderMap(); } });
+$('bPrint').addEventListener('click', () => { try { window.print(); } catch (e) { toast('เบราว์เซอร์นี้พิมพ์จากหน้านี้ไม่ได้', true); } });
+$('bCopy').addEventListener('click', async () => { const txt = ['สรุปรายหัวข้อ\n' + tableToTSV('tSum'), $('tRL') ? 'จุดตรวจวัดสีตีเส้น\n' + tableToTSV('tRL') : '', 'จุดที่ไม่ผ่านเกณฑ์\n' + tableToTSV('tFail')].filter(Boolean).join('\n\n'); try { await navigator.clipboard.writeText(txt); toast('คัดลอกแล้ว วางใน Excel หรือ Word ได้เลย'); } catch (e) { toast('คัดลอกไม่ได้ในเบราว์เซอร์นี้', true); } });
+$('bRecomp').addEventListener('click', async () => { try { const n = await guarded(() => call('recomputeAll', withCode({}))); await reloadBoot(); toast('คำนวณผลใหม่แล้ว ' + n + ' รายการ'); } catch (e) {} });
+$('bReload').addEventListener('click', () => reloadBoot().then(() => toast('โหลดข้อมูลใหม่แล้ว')).catch(() => {}));
+function fillImpSubs() { const t = iTopic(); $('iSub').innerHTML = TOPICS[t].subs.filter(s => s !== 'ยกเว้นการวัด').map(s => '<option>' + esc(s) + '</option>').join(''); $('iSub').value = t === 'RL' ? 'สีขาว (' + phase() + ')' : defaultSub(t); }
+async function reloadBoot() { S.boot = await guarded(() => call('getBootstrap')); renderPicker(); await loadProject(); }
+
+/* ---------- เริ่มต้น ---------- */
+if (API_URL && 'serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
+(async () => {
+  $('demo').hidden = !!LIVE;
+  $('rDate').value = today(); $('iDate').value = today();
+  $('iTopic').innerHTML = Object.keys(TOPICS).map(k => '<option value="' + k + '">' + esc(TOPICS[k].name) + '</option>').join('');
+  if (!TOPICS[S.topic]) S.topic = 'RL';
+  $('iTopic').value = 'IRI';
+  renderTopicBtns(); renderWho();
+  if (!S.user) showLogin();
+  try {
+    S.boot = await guarded(() => call('getBootstrap'));
+    renderPicker(); fillImpSubs(); renderInApp();
+    const drafts = (await DB.all()) || [];
+    S.cards = drafts.sort((a, b) => b.created - a.created).map(c => Object.assign(c, { waitPos: false }, c.status === 'saving' ? { status: 'queued', msg: 'รอส่งขึ้นชีต…' } : {}));
+    await loadProject();
+    S.cards.filter(c => c.status === 'reading').forEach(queueOcr);
+    pumpSave();
+  } catch (e) { $('cards').innerHTML = '<div class="card empty">เชื่อมต่อฐานข้อมูลไม่ได้: ' + esc(errMsg(e)) + '</div>'; }
+})();
+}
+</script>
+</body>
+</html>
