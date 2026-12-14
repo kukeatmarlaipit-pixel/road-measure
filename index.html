@@ -527,7 +527,7 @@ function modal(title, bodyHtml, buttons) {
 const confirmBox = (title, msg, okLabel) => modal(title, '<p>' + esc(msg) + '</p>', [{ label: 'ยกเลิก', value: false }, { label: okLabel || 'ตกลง', value: true, primary: true }]);
 
 /* ---------- เชื่อมต่อ Apps Script หรือโหมดตัวอย่าง ---------- */
-const APP_VER = 1; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v1")
+const APP_VER = 2; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v2")
 const API_URL = ((window.APP_CONFIG || {}).API_URL || '').trim();   // ตั้งใน config.js (หน้าแอปบน GitHub Pages)
 const GAS = typeof google !== 'undefined' && google.script && google.script.run; // เปิดผ่านลิงก์ /exec
 const LIVE = !!(API_URL || GAS);
@@ -607,7 +607,8 @@ const Mock = (() => {
     getSummary: () => summarize(meas),
     deleteMeasurement(r) { const who = this.login(r.code); const i = meas.findIndex(m => m.id === r.id); if (i < 0) throw new Error('ไม่พบรายการ'); if (meas[i].code !== who.code) throw new Error('ลบได้เฉพาะรายการที่ตนเองบันทึก (รายการนี้บันทึกโดย ' + meas[i].by + ')'); meas.splice(i, 1); return true; },
     recomputeAll() { const pm = pmap(); meas.forEach(m => Object.assign(m, evaluateOne(m, criteria, pm[m.pid]))); return meas.length; },
-    readScreenPhoto: r => Object.assign(parseScreen(screens[r.hintColor] || screens['สีขาว'], 'RL'), { demo: true, photoUrl: 'demo' })
+    readScreenPhoto: r => Object.assign(parseScreen(screens[r.hintColor] || screens['สีขาว'], 'RL'), { demo: true, photoUrl: r.savePhoto === false ? '' : 'demo' }),
+    savePhoto: () => ({ photoUrl: 'demo' })
   };
 })();
 
@@ -731,15 +732,19 @@ async function attachPhoto(c, f, from) {
 }
 function toJpeg(img, max) { const s = Math.min(1, max / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.82); }
 const ocrQ = []; let ocrRun = 0;
+setInterval(() => { S.cards.forEach(c => { if (c.status === 'reading' && c.readStart && c.pid === S.pid) { const el = document.querySelector('[data-cid="' + c.cid + '"] .st'); if (el) el.textContent = 'กำลังอ่านค่าจากหน้าจอ… ' + Math.round((Date.now() - c.readStart) / 1000) + ' วินาที'; } }); }, 1000);
 function queueOcr(c) { if (!ocrQ.includes(c.cid)) ocrQ.push(c.cid); pumpOcr(); }
 function pumpOcr() {
   while (ocrRun < 2 && ocrQ.length) {
     const c = cardById(ocrQ.shift()); if (!c || c.status !== 'reading') continue;
-    ocrRun++; c.msg = 'กำลังอ่านค่าจากหน้าจอ…'; renderCard(c);
+    ocrRun++; c.readStart = Date.now(); c.msg = 'กำลังอ่านค่าจากหน้าจอ…'; renderCard(c);
     const photo = c.photo;
-    call('readScreenPhoto', withCode({ dataUrl: photo, topic: 'RL', pid: c.pid, hintColor: c.color }), true).then(r => {
+    // เก็บรูปลง Drive คู่ขนานกับการอ่านค่า (ไม่ต้องรอกัน)
+    call('savePhoto', withCode({ dataUrl: photo, topic: 'RL', pid: c.pid }), true).then(r => { if (c.photo === photo && r && r.photoUrl) { c.photoUrl = r.photoUrl; DB.put(c); } }).catch(() => {});
+    call('readScreenPhoto', withCode({ dataUrl: photo, topic: 'RL', pid: c.pid, hintColor: c.color, savePhoto: false }), true).then(r => {
       if (c.photo !== photo) return; // เปลี่ยนรูประหว่างอ่าน
-      if (r.photoUrl) c.photoUrl = r.photoUrl; // รูปขึ้น Drive แล้ว
+      if (r.photoUrl) c.photoUrl = r.photoUrl; // API รุ่นเก่าเก็บรูปมาให้ในคำขอเดียวกัน
+      if (r.timing) c.timing = r.timing;
       if (r.v1 === '') { c.status = 'readfail'; c.msg = 'อ่านค่าไม่ได้ — พิมพ์ค่าเฉลี่ย X̄ จากหน้าจอเอง'; }
       else {
         Object.assign(c, { v1: r.v1, v2: r.v2, readings: r.readings || [], temp: r.temp, rh: r.rh, date: r.date || c.exifDate || c.date, time: r.time || c.exifTime || '', conf: r.conf, status: 'ready', demo: !!r.demo, edited: false });
