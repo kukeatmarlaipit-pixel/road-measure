@@ -264,10 +264,15 @@ h2{font-size:clamp(22px,4vw,30px);margin-bottom:12px}h3{font-size:18px;margin:4p
 .cam .cmsg{flex:1;display:grid;place-items:center;padding:24px;text-align:center}
 .cam .cmsg button{margin-top:14px;min-height:52px}
 </style>
+<div class="cam" id="zoomView" hidden role="dialog" aria-label="ขยายรูป">
+  <div class="ctop">เลื่อนดูหน้าจอเครื่อง · กางสองนิ้วเพื่อขยาย</div>
+  <div style="flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom"><img id="zoomImg" alt="รูปหน้าจอเครื่องวัด" style="display:block;width:220%;max-width:none"></div>
+  <div class="cbar"><button type="button" id="zoomClose">ปิด</button><button type="button" id="zoomFit" style="justify-self:center">พอดีจอ / ขยาย</button><button type="button" class="gal2" id="zoomRetake">ถ่ายใหม่</button></div>
+</div>
 <div class="cam" id="cam" hidden role="dialog" aria-label="กล้องถ่ายรูป">
   <video id="camVideo" playsinline autoplay muted></video>
   <div class="cmsg" id="camMsg" hidden><div><p id="camMsgTxt"></p><button type="button" class="primary" id="camNative">เปิดกล้องของเครื่อง</button></div></div>
-  <div class="ctop">ถ่ายให้เห็นหน้าจอเครื่องวัด และเส้นจราจรด้านบนหรือด้านล่างเครื่อง</div>
+  <div class="ctop">ถ่ายให้เห็นหน้าจอเครื่องวัดและเส้นจราจร · เอียงมือถือเล็กน้อยกันแสงสะท้อน · ถือนิ่ง ๆ ตอนกด</div>
   <div class="cbar"><button type="button" id="camCancel">ยกเลิก</button><button type="button" class="shutter" id="camShot" aria-label="ถ่ายรูป"></button><button type="button" class="gal2" id="camGal">คลังภาพ</button></div>
 </div>
 <div class="login" id="login" hidden><form class="box" id="fLogin">
@@ -490,6 +495,20 @@ function exifTiff(v, t) {
   }
   return out;
 }
+/** วัดความคมชัดของรูป (ค่าแปรปรวนของ Laplacian บริเวณกลางภาพ) — ต่ำ = เบลอ */
+function sharpness(img) {
+  const W = 480, H = Math.round(img.height * W / img.width), c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H);
+  const x0 = Math.floor(W * 0.2), x1 = Math.ceil(W * 0.8), y0 = Math.floor(H * 0.1), y1 = Math.ceil(H * 0.6);
+  const d = g.getImageData(0, 0, W, H).data, L = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) L[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  let s = 0, s2 = 0, n = 0;
+  for (let y = y0 + 1; y < y1 - 1; y++) for (let x = x0 + 1; x < x1 - 1; x++) {
+    const i = y * W + x, v = 4 * L[i] - L[i - 1] - L[i + 1] - L[i - W] - L[i + W];
+    s += v; s2 += v * v; n++;
+  }
+  const m = s / n; return Math.round(s2 / n - m * m);
+}
 
 
 /* ---------- ตัวช่วย ---------- */
@@ -527,7 +546,7 @@ function modal(title, bodyHtml, buttons) {
 const confirmBox = (title, msg, okLabel) => modal(title, '<p>' + esc(msg) + '</p>', [{ label: 'ยกเลิก', value: false }, { label: okLabel || 'ตกลง', value: true, primary: true }]);
 
 /* ---------- เชื่อมต่อ Apps Script หรือโหมดตัวอย่าง ---------- */
-const APP_VER = 2; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v2")
+const APP_VER = 3; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v3")
 const API_URL = ((window.APP_CONFIG || {}).API_URL || '').trim();   // ตั้งใน config.js (หน้าแอปบน GitHub Pages)
 const GAS = typeof google !== 'undefined' && google.script && google.script.run; // เปิดผ่านลิงก์ /exec
 const LIVE = !!(API_URL || GAS);
@@ -718,9 +737,10 @@ async function attachPhoto(c, f, from) {
     const url = URL.createObjectURL(f), img = await loadImg(url);
     const col = detectLineColor(img);
     if (col.color) { c.color = col.color; c.colorAuto = true; }
-    c.photo = toJpeg(img, 1280); c.photoUrl = ''; URL.revokeObjectURL(url);
+    c.photo = toJpeg(img, 1280); c.photoUrl = ''; c.blurry = false;
     Object.assign(c, { v1: '', v2: '', readings: [], conf: '' });
-    queueOcr(c);
+    queueOcr(c); // ส่งไปอ่านค่าก่อน แล้วค่อยตรวจความเบลอระหว่างรอผล (ไม่เพิ่มเวลารอตัวเลข)
+    setTimeout(() => { try { c.sharp = sharpness(img); c.blurry = c.sharp < 200; /* ต่ำกว่า 200 = น่าจะเบลอ (รูปคมจริงวัดได้ 980–1,668) */ renderCard(c); } catch (e) {} URL.revokeObjectURL(url); }, 0);
   } catch (e) { c.status = 'readfail'; c.msg = 'เปิดรูปไม่ได้ — ลองใหม่หรือพิมพ์ค่าเอง'; }
   DB.put(c); renderCard(c); renderQbar();
   const [pos, ex] = await Promise.all([posP, exifP]);
@@ -745,10 +765,10 @@ function pumpOcr() {
       if (c.photo !== photo) return; // เปลี่ยนรูประหว่างอ่าน
       if (r.photoUrl) c.photoUrl = r.photoUrl; // API รุ่นเก่าเก็บรูปมาให้ในคำขอเดียวกัน
       if (r.timing) c.timing = r.timing;
-      if (r.v1 === '') { c.status = 'readfail'; c.msg = 'อ่านค่าไม่ได้ — พิมพ์ค่าเฉลี่ย X̄ จากหน้าจอเอง'; }
+      if (r.v1 === '') { c.status = 'readfail'; c.msg = 'อ่านค่าไม่ได้'; }
       else {
         Object.assign(c, { v1: r.v1, v2: r.v2, readings: r.readings || [], temp: r.temp, rh: r.rh, date: r.date || c.exifDate || c.date, time: r.time || c.exifTime || '', conf: r.conf, status: 'ready', demo: !!r.demo, edited: false });
-        c.msg = r.demo ? 'ค่าตัวอย่าง (โหมดตัวอย่างอ่านรูปจริงไม่ได้)' : r.conf === 'high' ? 'อ่านค่าแล้ว' : 'อ่านค่าแล้ว — ดูให้ตรงกับหน้าจอ';
+        c.msg = r.demo ? 'ค่าตัวอย่าง (โหมดตัวอย่างอ่านรูปจริงไม่ได้)' : r.conf === 'high' && !c.blurry ? 'อ่านค่าแล้ว' : 'อ่านค่าแล้ว — ดูให้ตรงกับหน้าจอ';
       }
     }).catch(e => { const m = errMsg(e); if (m.startsWith('AUTH:')) logout(m.slice(5)); c.status = 'readfail'; c.msg = 'อ่านค่าไม่สำเร็จ — พิมพ์ค่าเอง (' + m + ')'; })
       .finally(() => { ocrRun--; DB.put(c); renderCard(c); renderQbar(); pumpOcr(); });
@@ -775,14 +795,16 @@ async function pumpSave() {
   saving = false; renderCard(c); renderQbar(); pumpSave();
 }
 function toThumb(d) { const i = new Image(); i.src = d; try { const cv = document.createElement('canvas'); cv.width = 112; cv.height = Math.round(112 * (i.height / i.width || 1.33)); cv.getContext('2d').drawImage(i, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.7); } catch (e) { return d; } }
-function stCls(c) { return c.status === 'saved' ? 'ok' : ['error', 'readfail', 'dup'].includes(c.status) ? 'bad' : c.status === 'ready' && c.conf !== 'high' ? 'warn' : ''; }
+function stCls(c) { return c.status === 'saved' ? 'ok' : ['error', 'readfail', 'dup'].includes(c.status) ? 'bad' : c.status === 'ready' && (c.conf !== 'high' || c.blurry) ? 'warn' : ''; }
 function cardHtml(c) {
   const ev = cardEval(c), done = c.status === 'saved', busy = c.status === 'queued' || c.status === 'saving';
   if (done) return '<article class="pt done" data-cid="' + c.cid + '">' + (c.photo ? '<img src="' + c.photo + '" alt="">' : '<span></span>') + '<div><div class="top"><b>จุดที่ ' + esc(c.point) + ' · ' + esc(sideTxt(c.side)) + ' · ' + esc(c.color) + (c.km ? ' · กม. ' + esc(fmtKm(parseKm(c.km))) : '') + '</b>' + chip(c.result) + '</div><div class="meta">X̄ RL ' + esc(fmtN(c.v1)) + ' · Qd ' + esc(fmtN(c.v2)) + (c.time ? ' · ' + esc(c.time) : '') + (locTxt(c) ? ' · ' + esc(locTxt(c)) : '') + ' · ' + esc(c.msg) + '</div></div></article>';
   const dis = busy ? ' disabled' : '';
   const seg = (cls, key, opts, val) => '<div class="seg ' + cls + '" role="group">' + opts.map(([v, l]) => '<button type="button" data-' + key + '="' + v + '" aria-pressed="' + (val === v) + '"' + dis + '>' + l + '</button>').join('') + '</div>';
-  const shot = '<button type="button" class="shot' + (c.photo ? ' has' : '') + '" data-act="cam"' + dis + ' aria-label="' + (c.photo ? 'ถ่ายรูปใหม่' : 'ถ่ายรูป') + '">' + (c.photo ? '<img src="' + c.photo + '" alt="รูปหน้าจอเครื่อง">' : '<span class="plus">+</span><span class="lbl">ถ่ายรูป</span>') + '</button>';
+  const shot = '<button type="button" class="shot' + (c.photo ? ' has' : '') + '" data-act="' + (c.photo ? 'zoom' : 'cam') + '"' + dis + ' aria-label="' + (c.photo ? 'ถ่ายรูปใหม่' : 'ถ่ายรูป') + '">' + (c.photo ? '<img src="' + c.photo + '" alt="รูปหน้าจอเครื่อง">' : '<span class="plus">+</span><span class="lbl">ถ่ายรูป</span>') + '</button>';
   const meta = [c.temp !== '' ? c.temp + ' °C' : '', c.rh !== '' ? c.rh + ' %rH' : '', c.time ? c.date.split('-').reverse().join('.') + ' ' + c.time : '', locTxt(c), c.colorAuto ? 'สีเส้นจากรูป' : ''].filter(Boolean).join(' · ');
+  const warn = c.photo && (c.blurry || c.status === 'readfail' || (c.status === 'ready' && c.conf !== 'high'))
+    ? '<div class="reads" style="background:var(--warnBg)">' + (c.blurry ? 'รูปอาจเบลอ ตัวเลขอาจอ่านผิด · ' : '') + (c.status === 'readfail' ? 'อ่านตัวเลขไม่ได้ อาจมีแสงสะท้อนหรือเบลอ · ' : c.status === 'ready' && c.conf !== 'high' ? 'ค่าที่อ่านได้ไม่ตรงกับค่ารายครั้งบนจอ · ' : '') + 'แตะรูปเพื่อขยายดูแล้วแก้ตัวเลข หรือ <button type="button" class="del" data-act="cam"' + (busy ? ' disabled' : '') + '>ถ่ายใหม่</button></div>' : '';
   const reads = c.readings && c.readings.length ? '<div class="reads">ค่าที่อ่านได้: ' + esc(readsTxt(c.readings)) + ' · <b>X̄ ' + esc(Number(c.v1).toFixed(1)) + ' / ' + esc(Number(c.v2).toFixed(1)) + '</b></div>' : '';
   const kmBad = c.km !== '' && isNaN(parseKm(c.km));
   const acts = c.status === 'dup' ? '<button type="button" data-act="force">บันทึกซ้ำ</button><button type="button" data-act="drop">ลบจุดนี้</button>'
@@ -792,7 +814,7 @@ function cardHtml(c) {
     '<div class="segs">' + seg('side', 's', [['LT', 'ซ้ายทาง'], ['RT', 'ขวาทาง']], c.side) + seg('color', 'c', [['สีขาว', 'สีขาว'], ['สีเหลือง', 'สีเหลือง']], c.color) + '</div>' +
     '<label class="km">กม. ที่ตรวจวัด (ไม่บังคับ)<input data-f="km" inputmode="decimal" placeholder="เช่น 101+250" value="' + esc(c.km) + '"' + dis + (kmBad ? ' style="border-color:var(--fail)"' : '') + '></label>' +
     '<div class="vals"><label>RL ค่าเฉลี่ย X̄ (mcd/m²/lx)<input data-f="v1" inputmode="decimal" value="' + esc(c.v1) + '"' + dis + ' placeholder="' + (c.status === 'reading' ? '…' : '') + '"></label><label>Qd ค่าเฉลี่ย X̄ (mcd/m²/lx)<input data-f="v2" inputmode="decimal" value="' + esc(c.v2) + '"' + dis + ' placeholder="' + (c.status === 'reading' ? '…' : '') + '"></label></div>' +
-    reads + (meta ? '<div class="meta">' + esc(meta) + '</div>' : '') +
+    reads + warn + (meta ? '<div class="meta">' + esc(meta) + '</div>' : '') +
     '<div class="verdict ' + resCls(ev.result) + '" data-verdict>' + verdictHtml(c, ev) + '</div>' +
     '<div class="acts">' + acts + '</div></div></article>';
 }
@@ -827,6 +849,7 @@ $('cards').addEventListener('click', e => {
   if (b.dataset.s) { c.side = b.dataset.s; S.side = c.side; store.set('side', S.side); }
   else if (b.dataset.c) { c.color = b.dataset.c; c.colorAuto = false; }
   else if (b.dataset.act === 'cam') { openCamera(c.cid); return; }
+  else if (b.dataset.act === 'zoom') { openZoom(c); return; }
   else if (b.dataset.act === 'gal') { target = c.cid; $('galIn').click(); return; }
   else if (b.dataset.act === 'save') {
     if (!cardReady(c)) return;
@@ -898,8 +921,18 @@ $('camShot').addEventListener('click', () => {
 $('camCancel').addEventListener('click', stopCamera);
 $('camGal').addEventListener('click', () => { stopCamera(); $('galIn').click(); });
 $('camNative').addEventListener('click', () => { stopCamera(); $('camIn').click(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cam').hidden) stopCamera(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('cam').hidden) stopCamera(); $('zoomView').hidden = true; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !$('cam').hidden) stopCamera(); });
+
+/* ---------- ขยายดูรูปเพื่ออ่านตัวเลขเอง ---------- */
+let zoomCid = '';
+function openZoom(c) {
+  zoomCid = c.cid; $('zoomImg').src = c.photo; $('zoomImg').style.width = '220%'; $('toast').hidden = true; $('zoomView').hidden = false;
+  setTimeout(() => { const box = $('zoomImg').parentElement; box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2; box.scrollTop = box.scrollHeight * 0.12; }, 50);
+}
+$('zoomClose').addEventListener('click', () => { $('zoomView').hidden = true; });
+$('zoomFit').addEventListener('click', () => { $('zoomImg').style.width = $('zoomImg').style.width === '100%' ? '220%' : '100%'; });
+$('zoomRetake').addEventListener('click', () => { $('zoomView').hidden = true; openCamera(zoomCid); });
 
 /* ---------- เปิดผ่านเบราว์เซอร์ในแอป LINE / Facebook ---------- */
 const UA = navigator.userAgent || '';
