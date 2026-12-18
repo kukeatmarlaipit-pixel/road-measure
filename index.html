@@ -120,6 +120,11 @@ h2{font-size:clamp(22px,4vw,30px);margin-bottom:12px}h3{font-size:18px;margin:4p
   .pt .shot.has{border:1px solid var(--line)}.pt .shot img{width:100%;height:100%;object-fit:cover}
   .pt .shot .plus{font-size:44px;line-height:1;font-weight:300}.pt .shot .lbl{font-size:15px;font-weight:600}
   .pt .gal{width:116px;min-height:40px;padding:4px 6px;font-size:13px}
+  .pt .lnh{font-size:12px;color:var(--mut);margin-top:4px;line-height:1.3}
+  .pt .lshot{width:116px;height:72px;padding:0;border:2px dashed var(--line);border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;gap:4px;overflow:hidden;color:var(--ink);font-size:13px;font-weight:600}
+  .pt .lshot.has{border:1px solid var(--line)}.pt .lshot img{width:100%;height:100%;object-fit:cover}
+  .pt .lshot .plus{font-size:24px;font-weight:300;line-height:1}
+  .pt .lrow{display:flex;gap:4px;width:116px}.pt .lrow button{flex:1;min-height:34px;padding:2px 4px;font-size:12px;white-space:nowrap}.pt .lrow button[data-act=ldel]{flex:0 0 38px}
   .pt .km{margin:0 0 8px;font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:2px}
   .pt .reads{font-size:13px;margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--bg)}
   .pt.done{grid-template-columns:56px minmax(0,1fr);padding:8px 12px;opacity:.92}.pt.done>img{width:56px;height:56px;object-fit:cover;border-radius:6px}
@@ -134,7 +139,7 @@ h2{font-size:clamp(22px,4vw,30px);margin-bottom:12px}h3{font-size:18px;margin:4p
   .pt .meta{font-size:13px;color:var(--mut);margin-top:6px}
   .pt .verdict{margin:8px 0}
   .pt .acts{display:flex;gap:8px;flex-wrap:wrap}.pt .acts .primary{flex:1 1 140px}
-  @media(max-width:430px){.pt{grid-template-columns:92px minmax(0,1fr);gap:10px}.pt .shot{width:92px;height:124px}.pt .gal{width:92px}}
+  @media(max-width:430px){.pt{grid-template-columns:92px minmax(0,1fr);gap:10px}.pt .shot{width:92px;height:124px}.pt .gal,.pt .lshot,.pt .lrow{width:92px}.pt .lshot{height:60px}}
   </style>
   <div id="rlPanel">
     <div class="rlhead">
@@ -144,6 +149,8 @@ h2{font-size:clamp(22px,4vw,30px);margin-bottom:12px}h3{font-size:18px;margin:4p
     <div class="add"><button type="button" class="primary big" id="bAddPt">+ เพิ่มจุดวัด</button></div>
     <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
     <input type="file" id="galIn" accept="image/*" multiple hidden>
+    <input type="file" id="lineCamIn" accept="image/*" capture="environment" hidden>
+    <input type="file" id="lineGalIn" accept="image/*" hidden>
     <div class="qbar" id="qbar" hidden><span id="qText"></span><button type="button" class="primary" id="bSaveAll">บันทึกทั้งหมดที่พร้อม</button></div>
     <div id="cards"></div>
   </div>
@@ -261,6 +268,12 @@ h2{font-size:clamp(22px,4vw,30px);margin-bottom:12px}h3{font-size:18px;margin:4p
 .cam .cbar .gal2{justify-self:end}
 .cam .shutter{width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:var(--yel);padding:0}
 .cam .shutter:active{transform:scale(.94)}
+.cam .fring{position:absolute;width:84px;height:84px;margin:-42px 0 0 -42px;border:3px solid var(--yel);border-radius:50%;pointer-events:none;box-shadow:0 0 0 2px rgb(0 0 0/.35)}
+.cam .fring.go{animation:fring .7s ease-out forwards}
+@keyframes fring{0%{transform:scale(1.5);opacity:.4}60%{transform:scale(.9);opacity:1}100%{transform:scale(1);opacity:1}}
+.cam .cfocus{position:absolute;left:12px;right:12px;bottom:calc(118px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;justify-content:center;background:rgb(0 0 0/.6);border-radius:12px;padding:8px 12px;font-size:14px}
+.cam .cfocus input[type=range]{flex:1 1 180px;min-height:36px;padding:0;accent-color:var(--yel)}
+.cam .cfocus button{min-height:40px;background:transparent;color:#fff;border-color:#888;font-size:14px}
 .cam .cmsg{flex:1;display:grid;place-items:center;padding:24px;text-align:center}
 .cam .cmsg button{margin-top:14px;min-height:52px}
 </style>
@@ -271,8 +284,10 @@ h2{font-size:clamp(22px,4vw,30px);margin-bottom:12px}h3{font-size:18px;margin:4p
 </div>
 <div class="cam" id="cam" hidden role="dialog" aria-label="กล้องถ่ายรูป">
   <video id="camVideo" playsinline autoplay muted></video>
+  <div class="fring" id="camRing" hidden></div>
+  <div class="cfocus" id="camFocus" hidden><span id="camFocusTxt"></span><input type="range" id="camDist" min="0" max="100" step="1" hidden aria-label="ปรับโฟกัสใกล้–ไกล"><button type="button" id="camNative2">ใช้กล้องของเครื่อง</button></div>
   <div class="cmsg" id="camMsg" hidden><div><p id="camMsgTxt"></p><button type="button" class="primary" id="camNative">เปิดกล้องของเครื่อง</button></div></div>
-  <div class="ctop">ถ่ายให้เห็นหน้าจอเครื่องวัดและเส้นจราจร · เอียงมือถือเล็กน้อยกันแสงสะท้อน · ถือนิ่ง ๆ ตอนกด</div>
+  <div class="ctop">ถ่ายให้เห็นหน้าจอเครื่องวัด และเส้นสีที่โผล่เหนือหรือใต้ตัวเครื่อง · <b>แตะที่หน้าจอเครื่องวัดเพื่อโฟกัส</b> · ถือนิ่ง ๆ ตอนกด</div>
   <div class="cbar"><button type="button" id="camCancel">ยกเลิก</button><button type="button" class="shutter" id="camShot" aria-label="ถ่ายรูป"></button><button type="button" class="gal2" id="camGal">คลังภาพ</button></div>
 </div>
 <div class="login" id="login" hidden><form class="box" id="fLogin">
@@ -441,19 +456,39 @@ function parseScreen(text, topic) {
 // ฟังก์ชันวิเคราะห์รูปฝั่งหน้าเว็บ (คัดลอกไปใช้ใน Index.html)
 function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('เปิดรูปไม่ได้'));i.src=src;});}
 function hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d){if(mx===r)h=60*(((g-b)/d)%6);else if(mx===g)h=60*((b-r)/d+2);else h=60*((r-g)/d+4);}if(h<0)h+=360;return[h,mx?d/mx:0,mx];}
-/** หาสีเส้นจากแถบบนและล่างของรูป (เส้นโผล่พ้นตัวเครื่อง) */
+/** หาสีเส้นจากรูป: หาตัวเครื่อง (ตัวสีแดงชิ้นใหญ่สุด + แผงหน้าจอเหนือขึ้นไป) แล้วดูเฉพาะแนวเส้นที่โผล่เหนือแผงหน้าจอและใต้ตัวเครื่อง
+ *  ไม่ดูส่วนอื่นของภาพ (เท้า กล่อง พื้น) เพื่อไม่ให้สีของสิ่งรอบข้างมาปน · ถ้าไม่แน่ใจจะคืนค่าว่างให้ผู้ตรวจเลือกเอง */
 function detectLineColor(img){
-  const W=160,H=Math.round(img.height*W/img.width),c=document.createElement('canvas');c.width=W;c.height=H;
-  const g=c.getContext('2d');g.drawImage(img,0,0,W,H);const d=g.getImageData(0,0,W,H).data;
-  let y=0,w=0,n=0;
-  [[0,0.18],[0.82,1]].forEach(([a,b])=>{
-    const px=[];
-    for(let yy=Math.floor(a*H);yy<Math.floor(b*H);yy++)for(let x=Math.floor(W*0.15);x<Math.ceil(W*0.85);x++){const i=(yy*W+x)*4;px.push(hsv(d[i],d[i+1],d[i+2]));}
-    const vs=px.map(p=>p[2]).sort((p,q)=>p-q),med=vs[Math.floor(vs.length/2)]||0;
-    px.forEach(([h,s,v])=>{n++;if(h>=18&&h<=70&&s>=0.28&&v>=0.3)y++;else if(s<0.2&&v>=Math.max(0.6,med+0.15))w++;});
-  });
+  const W=200,H=Math.max(1,Math.round(img.height*W/img.width)),c=document.createElement('canvas');c.width=W;c.height=H;
+  const g=c.getContext('2d');g.drawImage(img,0,0,W,H);const d=g.getImageData(0,0,W,H).data,N=W*H;
+  const hh=new Float32Array(N),ss=new Float32Array(N),vv=new Float32Array(N),red=new Uint8Array(N),pan=new Uint8Array(N);let nRed=0;
+  for(let i=0;i<N;i++){const p=hsv(d[i*4],d[i*4+1],d[i*4+2]),h=p[0],s=p[1],v=p[2];hh[i]=h;ss[i]=s;vv[i]=v;
+    if((h<=15||h>=335)&&s>=0.45&&v>=0.25){red[i]=1;nRed++;}
+    else if(v<0.2||(h>=185&&h<=225&&s>=0.1&&s<=0.45&&v>=0.35))pan[i]=1;}
+  // ตัวเครื่องสีแดง: กลุ่มพิกเซลแดงที่ติดกันใหญ่ที่สุด
+  let L=-1,R=-1,T=-1,B=-1;
+  if(nRed>0.01*N){const lab=new Int32Array(N),st=new Int32Array(N);let id=0,best=0;
+    for(let i=0;i<N;i++){if(!red[i]||lab[i])continue;id++;let top=0,cnt=0,l=W,r=-1,t=H,b=-1;st[top++]=i;lab[i]=id;
+      while(top){const j=st[--top],x=j%W,y=(j/W)|0;cnt++;if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y;
+        const nb=[x>0?j-1:-1,x<W-1?j+1:-1,y>0?j-W:-1,y<H-1?j+W:-1];for(const k of nb)if(k>=0&&red[k]&&!lab[k]){lab[k]=id;st[top++]=k;}}
+      if(cnt>best){best=cnt;L=l;R=r;T=t;B=b;}}}
+  const keep=new Uint8Array(N);let mode='';
+  if(L>=0){const w=R-L+1,a0=Math.max(0,L-(w>>1)),a1=Math.min(W,R+(w>>1)+1);let P=T,miss=0;
+    for(let y=T-1;y>=0&&miss<6;y--){let f=0;for(let x=a0;x<a1;x++){const k=y*W+x;if(pan[k]||red[k])f++;}if(f/(a1-a0)>0.25){P=y;miss=0;}else miss++;}
+    const span=Math.round(1.5*w);
+    for(let y=Math.max(0,P-span);y<P;y++)for(let x=L;x<=R;x++)keep[y*W+x]=1;
+    for(let y=B+1;y<Math.min(H,B+1+span);y++)for(let x=L;x<=R;x++)keep[y*W+x]=1;
+    mode='device';}
+  else{keep.fill(1);mode='whole';}
+  const bg=[];let n=0;
+  for(let i=0;i<N;i++){if(red[i]||pan[i]){keep[i]=0;continue;}if(keep[i])n++;else bg.push(vv[i]);}
+  if(n<0.004*N)return{color:'',yellow:0,white:0,why:'no-line'};
+  let ref=bg;if(ref.length<100){ref=[];for(let i=0;i<N;i++)if(keep[i])ref.push(vv[i]);}
+  ref.sort((a,b)=>a-b);const med=ref[Math.floor(ref.length/2)],wt=Math.min(0.72,Math.max(0.45,med+0.12));let y=0,w=0;
+  for(let i=0;i<N;i++){if(!keep[i])continue;const h=hh[i],s=ss[i],v=vv[i];if(h>=22&&h<=68&&s>=0.3&&v>=0.3)y++;else if(s<0.25&&v>=wt)w++;}
   const yp=y/n,wp=w/n;
-  return{color:yp>0.03&&yp>=wp*0.5?'สีเหลือง':wp>0.03?'สีขาว':'',yellow:+yp.toFixed(3),white:+wp.toFixed(3)};
+  const color=mode==='whole'?(yp>=0.02?'สีเหลือง':''):(yp>=0.03||(yp>=0.012&&yp>=wp*0.5)?'สีเหลือง':wp>=0.04?'สีขาว':'');
+  return{color,yellow:+yp.toFixed(3),white:+wp.toFixed(3),why:mode};
 }
 /** อ่านพิกัด GPS และเวลาถ่ายที่กล้องฝังไว้ในไฟล์ JPEG (EXIF) — คืน null ถ้าไม่มี */
 async function readExif(file) {
@@ -509,6 +544,56 @@ function sharpness(img) {
   }
   const m = s / n; return Math.round(s2 / n - m * m);
 }
+/** หาตำแหน่งหน้าจอเครื่องวัด · คืน {x,y,w,h} เป็นสัดส่วน 0–1 หรือ null (ไม่พบตัวเครื่อง)
+ *  1) หาตัวเครื่องสีแดง (กลุ่มสีแดงที่ติดกันใหญ่ที่สุด) 2) หาสี่เหลี่ยมสีเข้มที่มีขอบสว่างอยู่เหนือตัวเครื่อง (ลองหลายระดับความมืด)
+ *  3) ถ้าหาหน้าจอไม่เจอ ใช้กรอบส่วนบนของตัวเครื่องแทน (แผงหน้าจออยู่ตรงนั้นเสมอ) */
+function locateScreen(img){
+  const W=240,H=Math.max(1,Math.round(img.height*W/img.width)),c=document.createElement('canvas');c.width=W;c.height=H;
+  const g=c.getContext('2d');g.drawImage(img,0,0,W,H);const d=g.getImageData(0,0,W,H).data,N=W*H;
+  const V=new Float32Array(N),S=new Float32Array(N),red=new Uint8Array(N);let nRed=0;
+  for(let i=0;i<N;i++){const p=hsv(d[i*4],d[i*4+1],d[i*4+2]);V[i]=p[2];S[i]=p[1];if((p[0]<=15||p[0]>=335)&&p[1]>=0.45&&p[2]>=0.25){red[i]=1;nRed++;}}
+  if(nRed<0.01*N)return null;
+  const comps=(mask,minCnt)=>{const lab=new Int32Array(N),st=new Int32Array(N),out=[];let id=0;
+    for(let i=0;i<N;i++){if(!mask[i]||lab[i])continue;id++;let top=0,cnt=0,l=W,r=-1,t=H,b=-1;st[top++]=i;lab[i]=id;
+      while(top){const j=st[--top],x=j%W,y=(j/W)|0;cnt++;if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y;
+        if(x>0&&mask[j-1]&&!lab[j-1]){lab[j-1]=id;st[top++]=j-1;}if(x<W-1&&mask[j+1]&&!lab[j+1]){lab[j+1]=id;st[top++]=j+1;}
+        if(y>0&&mask[j-W]&&!lab[j-W]){lab[j-W]=id;st[top++]=j-W;}if(y<H-1&&mask[j+W]&&!lab[j+W]){lab[j+W]=id;st[top++]=j+W;}}
+      if(cnt>=minCnt)out.push({cnt,l,r,t,b});}return out;};
+  const body=comps(red,1).sort((p,q)=>q.cnt-p.cnt)[0],bw=body.r-body.l+1;
+  // กรอบสำรอง: ส่วนบนของตัวเครื่อง (แผงหน้าจอ)
+  const fb={l:Math.max(0,body.l-0.35*bw),r:Math.min(W,body.r+1+0.35*bw),t:Math.max(0,body.t-1.6*bw),b:Math.min(H,body.t+0.05*bw)};
+  const morph=(m,grow)=>{const o=new Uint8Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let hit=grow?0:1;
+    for(let dy=-1;dy<=1&&(grow?!hit:hit);dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;const v=yy>=0&&yy<H&&xx>=0&&xx<W?m[yy*W+xx]:0;if(grow&&v){hit=1;break;}if(!grow&&!v){hit=0;break;}}o[y*W+x]=hit;}return o;};
+  let best=null,bs=0;
+  for(const th of [0.25,0.3,0.35,0.4,0.45,0.5]){
+    let m=new Uint8Array(N);for(let i=0;i<N;i++)m[i]=V[i]<th?1:0;
+    m=morph(morph(morph(morph(m,1),1),0),0); // ปิดช่องตัวอักษรสีขาวในจอ
+    for(const k of comps(m,Math.max(30,0.003*N))){
+      const w=k.r-k.l+1,h=k.b-k.t+1,asp=w/h,fill=k.cnt/(w*h);
+      if(asp<1||asp>1.9||fill<0.7||w<0.06*W)continue;
+      const cx=(k.l+k.r)/2,cy=(k.t+k.b)/2;if(cx<fb.l||cx>fb.r||cy<fb.t||cy>fb.b)continue; // ต้องอยู่บนตัวเครื่อง
+      const rv=[],rs=[];for(let y=Math.max(0,k.t-4);y<Math.min(H,k.b+5);y++)for(let x=Math.max(0,k.l-4);x<Math.min(W,k.r+5);x++){if(y>=k.t&&y<=k.b&&x>=k.l&&x<=k.r)continue;rv.push(V[y*W+x]);rs.push(S[y*W+x]);}
+      rv.sort((p,q)=>p-q);rs.sort((p,q)=>p-q);if(!rv.length||rv[rv.length>>1]<th+0.15||rs[rs.length>>1]>=0.4)continue;
+      const sc=k.cnt*fill*fill;if(sc>bs){bs=sc;best=k;}}}
+  if(best)return{x:best.l/W,y:best.t/H,w:(best.r-best.l+1)/W,h:(best.b-best.t+1)/H,src:'screen'};
+  return{x:fb.l/W,y:fb.t/H,w:(fb.r-fb.l)/W,h:(fb.b-fb.t)/H,src:'device'};
+}
+/** ตัดเฉพาะหน้าจอจากภาพต้นฉบับ (ความละเอียดเต็ม) เพื่อส่งไปอ่านตัวเลข — ขยายให้กว้างประมาณ target px */
+function cropScreen(img,box,target){
+  const m=0.07,x0=Math.max(0,box.x-box.w*m),y0=Math.max(0,box.y-box.h*m),x1=Math.min(1,box.x+box.w*(1+m)),y1=Math.min(1,box.y+box.h*(1+m));
+  const sx=x0*img.width,sy=y0*img.height,sw=(x1-x0)*img.width,sh=(y1-y0)*img.height,k=Math.min(4,(target||1400)/sw);
+  const c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);const g=c.getContext('2d');g.imageSmoothingQuality='high';
+  g.drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.9);
+}
+/** สีจากรูปที่ถ่ายเฉพาะเส้น: เหลือง = มีพิกเซลเหลืองพอ · ขาว = มีพื้นที่สว่างสีจางกว่าพื้นทางชัดเจน */
+function detectLinePhotoColor(img){
+  const W=160,H=Math.max(1,Math.round(img.height*W/img.width)),c=document.createElement('canvas');c.width=W;c.height=H;
+  const g=c.getContext('2d');g.drawImage(img,0,0,W,H);const d=g.getImageData(0,0,W,H).data,N=W*H,P=[],vs=[];
+  for(let i=0;i<N;i++){const p=hsv(d[i*4],d[i*4+1],d[i*4+2]);P.push(p);vs.push(p[2]);}
+  vs.sort((a,b)=>a-b);const med=vs[Math.floor(N/2)],wt=Math.min(0.8,Math.max(0.45,med+0.12));let y=0,w=0;
+  for(const [h,s,v] of P){if(h>=22&&h<=68&&s>=0.3&&v>=0.3)y++;else if(s<0.25&&v>=wt)w++;}
+  const yp=y/N,wp=w/N;return{color:yp>=0.06?'สีเหลือง':yp<0.02&&wp>=0.06?'สีขาว':'',yellow:+yp.toFixed(3),white:+wp.toFixed(3)};
+}
 
 
 /* ---------- ตัวช่วย ---------- */
@@ -546,7 +631,7 @@ function modal(title, bodyHtml, buttons) {
 const confirmBox = (title, msg, okLabel) => modal(title, '<p>' + esc(msg) + '</p>', [{ label: 'ยกเลิก', value: false }, { label: okLabel || 'ตกลง', value: true, primary: true }]);
 
 /* ---------- เชื่อมต่อ Apps Script หรือโหมดตัวอย่าง ---------- */
-const APP_VER = 4; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v4")
+const APP_VER = 6; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v6")
 const API_URL = ((window.APP_CONFIG || {}).API_URL || '').trim();   // ตั้งใน config.js (หน้าแอปบน GitHub Pages)
 const GAS = typeof google !== 'undefined' && google.script && google.script.run; // เปิดผ่านลิงก์ /exec
 const LIVE = !!(API_URL || GAS);
@@ -610,7 +695,7 @@ const Mock = (() => {
     .forEach(([km, sub, b]) => { const [la, lo] = loc(km); add({ pid: 'P002', topic: 'SKID', sub, date: '2026-12-14', kmFrom: km, side: 'LT', lat: la, lng: lo, v1: b, temp: 31 }); });
   const screens = { 'สีขาว': '#/5 RL Qd 4 180 119 3 180 119 X 180.0 119.0 Job: Default 30.0 °C 58 %rH 14.12.2026 08:34', 'สีเหลือง': '#/5 RL Qd 2 122 89 1 122 89 X 122.0 89.0 Job: Default 30.3 °C 59 %rH 14.12.2026 08:35' };
   return {
-    getBootstrap: () => ({ version: 'ตัวอย่าง', topics: TOPICS, projects: projects.slice(), criteria: criteria.slice() }),
+    getBootstrap: () => ({ version: 'ตัวอย่าง', features: ['line-photo'], topics: TOPICS, projects: projects.slice(), criteria: criteria.slice() }),
     login(code) { const p = people[String(code).toUpperCase().replace(/[\s\-_.]/g, '')]; if (!p) throw new Error('AUTH: ไม่พบผู้เข้าใช้หรือรหัสไม่ถูกต้อง (โหมดตัวอย่าง: DM / 1234)'); return p; },
     saveProject(p) { if (!String(p.name || '').trim()) throw new Error('กรุณาใส่ชื่อโครงการ'); let id = p.id; const o = Object.assign({}, p, { kmFrom: parseKm(p.kmFrom), kmTo: parseKm(p.kmTo), d0: p.d0 === '' ? '' : Number(p.d0), seq: p.seq === '' ? '' : Number(p.seq), progress: p.progress === '' ? '' : Number(p.progress), length: p.length === '' ? Math.round((parseKm(p.kmTo) - parseKm(p.kmFrom)) * 1000) / 1000 : Number(p.length) }); delete o.code; if (id) { const i = projects.findIndex(x => x.id === id); projects[i] = Object.assign(projects[i], o); this.recomputeAll(); } else { o.id = id = 'P' + String(projects.length + 1).padStart(3, '0'); projects.push(o); } return { id, projects: projects.slice() }; },
     saveMeasurement(m) {
@@ -735,12 +820,19 @@ async function attachPhoto(c, f, from) {
   c.status = 'reading'; c.msg = 'กำลังเตรียมรูป…'; renderCard(c);
   try {
     const url = URL.createObjectURL(f), img = await loadImg(url);
-    const col = detectLineColor(img);
-    if (col.color) { c.color = col.color; c.colorAuto = true; }
     c.photo = toJpeg(img, 1280); c.photoUrl = ''; c.blurry = false;
+    // ตัดเฉพาะหน้าจอจากภาพความละเอียดเต็มไปอ่านตัวเลข (ตัวเลขใหญ่ขึ้น อ่านแม่นขึ้น) · รูปเต็มยังเก็บลง Drive ตามเดิม
+    c.ocrPhoto = ''; c.screenBox = null;
+    try { const bx = locateScreen(img); if (bx) { c.screenBox = bx; c.ocrPhoto = cropScreen(img, bx, 1400); } } catch (e) {}
     Object.assign(c, { v1: '', v2: '', readings: [], conf: '' });
     queueOcr(c); // ส่งไปอ่านค่าก่อน แล้วค่อยตรวจความเบลอระหว่างรอผล (ไม่เพิ่มเวลารอตัวเลข)
-    setTimeout(() => { try { c.sharp = sharpness(img); c.blurry = c.sharp < 200; /* ต่ำกว่า 200 = น่าจะเบลอ (รูปคมจริงวัดได้ 980–1,668) */ renderCard(c); if (c.blurry) askRetake(c, 'blur'); } catch (e) {} URL.revokeObjectURL(url); }, 0);
+    setTimeout(() => { try { // ตรวจสีเส้นจากรูป
+      const col = detectLineColor(img); c.colorScan = col;
+      if (c.colorAuto === 'line') {} // สีจากรูปเส้นสีมาก่อน
+      else if (col.color && !(c.color && c.colorAuto === false)) { c.color = col.color; c.colorAuto = true; } // ไม่ทับสีที่ผู้ตรวจเลือกเอง
+      else if (!col.color && c.colorAuto) { c.color = ''; c.colorAuto = false; } // รูปใหม่ไม่เห็นเส้น → ให้เลือกใหม่
+      DB.put(c); renderCard(c); } catch (e) {}
+      try { c.sharp = sharpness(img); c.blurry = c.sharp < 200; /* ต่ำกว่า 200 = น่าจะเบลอ (รูปคมจริงวัดได้ 980–1,668) */ renderCard(c); if (c.blurry) askRetake(c, 'blur'); } catch (e) {} URL.revokeObjectURL(url); }, 0);
   } catch (e) { c.status = 'readfail'; c.msg = 'เปิดรูปไม่ได้ — ลองใหม่หรือพิมพ์ค่าเอง'; }
   DB.put(c); renderCard(c); renderQbar();
   const [pos, ex] = await Promise.all([posP, exifP]);
@@ -750,6 +842,20 @@ async function attachPhoto(c, f, from) {
   else c.locSrc = from === 'cam' ? 'none-cam' : 'none-gal';
   DB.put(c); renderCard(c);
 }
+/** วันที่จากจออ่านผิดปีได้ (เช่น 2008, 2028) → ใช้ได้เฉพาะปีที่ห่างจากปีนี้ไม่เกิน 1 ปี และไม่ใช่วันในอนาคต */
+function okDate(d) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return ''; const y = +d.slice(0, 4), t = today(); return Math.abs(y - +t.slice(0, 4)) <= 1 && d <= t ? d : ''; }
+/** รูปเส้นสี (ไม่บังคับ): ใช้เลือกสีอัตโนมัติ (แม่นกว่ารูปหน้าจอ) และเก็บลง Drive แนบกับจุดที่วัด */
+async function attachLine(c, f) {
+  try {
+    const url = URL.createObjectURL(f), img = await loadImg(url);
+    c.linePhoto = toJpeg(img, 1280); c.linePhotoUrl = '';
+    const col = detectLinePhotoColor(img); c.lineScan = col; URL.revokeObjectURL(url);
+    if (col.color && !(c.color && c.colorAuto === false)) { c.color = col.color; c.colorAuto = 'line'; }
+    DB.put(c); renderCard(c);
+    const lp = c.linePhoto;
+    call('savePhoto', withCode({ dataUrl: lp, topic: 'RL-line', pid: c.pid }), true).then(r => { if (c.linePhoto === lp && r && r.photoUrl) { c.linePhotoUrl = r.photoUrl; DB.put(c); } }).catch(() => {});
+  } catch (e) { toast('เปิดรูปเส้นสีไม่ได้', true); }
+}
 function toJpeg(img, max) { const s = Math.min(1, max / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.82); }
 const ocrQ = []; let ocrRun = 0;
 setInterval(() => { S.cards.forEach(c => { if (c.status === 'reading' && c.readStart && c.pid === S.pid) { const el = document.querySelector('[data-cid="' + c.cid + '"] .st'); if (el) el.textContent = 'กำลังอ่านค่าจากหน้าจอ… ' + Math.round((Date.now() - c.readStart) / 1000) + ' วินาที'; } }); }, 1000);
@@ -758,16 +864,19 @@ function pumpOcr() {
   while (ocrRun < 2 && ocrQ.length) {
     const c = cardById(ocrQ.shift()); if (!c || c.status !== 'reading') continue;
     ocrRun++; c.readStart = Date.now(); c.msg = 'กำลังอ่านค่าจากหน้าจอ…'; renderCard(c);
-    const photo = c.photo;
+    const photo = c.photo, ocrImg = c.ocrPhoto || photo, cropped = !!c.ocrPhoto;
     // เก็บรูปลง Drive คู่ขนานกับการอ่านค่า (ไม่ต้องรอกัน)
     call('savePhoto', withCode({ dataUrl: photo, topic: 'RL', pid: c.pid }), true).then(r => { if (c.photo === photo && r && r.photoUrl) { c.photoUrl = r.photoUrl; DB.put(c); } }).catch(() => {});
-    call('readScreenPhoto', withCode({ dataUrl: photo, topic: 'RL', pid: c.pid, hintColor: c.color, savePhoto: false }), true).then(r => {
+    const read = img => call('readScreenPhoto', withCode({ dataUrl: img, topic: 'RL', pid: c.pid, savePhoto: false }), true);
+    // ภาพตัดอ่านไม่ได้ → ลองภาพเต็มอีกครั้งอัตโนมัติ
+    read(ocrImg).then(r => cropped && (r.v1 === '' || r.conf === 'none') && c.photo === photo ? read(photo).then(r2 => r2.v1 !== '' ? Object.assign(r2, { via: 'full' }) : r) : r).then(r => {
       if (c.photo !== photo) return; // เปลี่ยนรูประหว่างอ่าน
       if (r.photoUrl) c.photoUrl = r.photoUrl; // API รุ่นเก่าเก็บรูปมาให้ในคำขอเดียวกัน
       if (r.timing) c.timing = r.timing;
+      c.ocrVia = r.via || (cropped ? 'crop' : 'full'); c.ocrPhoto = '';
       if (r.v1 === '') { c.status = 'readfail'; c.msg = 'ไม่สามารถอ่านค่าได้'; }
       else {
-        Object.assign(c, { v1: r.v1, v2: r.v2, readings: r.readings || [], temp: r.temp, rh: r.rh, date: r.date || c.exifDate || c.date, time: r.time || c.exifTime || '', conf: r.conf, status: 'ready', demo: !!r.demo, edited: false });
+        Object.assign(c, { v1: r.v1, v2: r.v2, readings: r.readings || [], temp: r.temp, rh: r.rh, date: okDate(r.date) || c.exifDate || c.date, time: r.time || c.exifTime || '', conf: r.conf, status: 'ready', demo: !!r.demo, edited: false });
         c.msg = r.demo ? 'ค่าตัวอย่าง (โหมดตัวอย่างอ่านรูปจริงไม่ได้)' : r.conf === 'high' && !c.blurry ? 'อ่านค่าแล้ว' : 'อ่านค่าแล้ว — ดูให้ตรงกับหน้าจอ';
       }
     }).catch(e => { const m = errMsg(e); if (m.startsWith('AUTH:')) logout(m.slice(5)); c.status = 'readfail'; c.msg = 'อ่านค่าไม่สำเร็จ — พิมพ์ค่าเอง (' + m + ')'; })
@@ -781,9 +890,11 @@ async function pumpSave() {
   const c = S.cards.slice().reverse().find(x => x.status === 'queued' && !x.waitPos); if (!c) return;
   saving = true; c.status = 'saving'; c.msg = 'กำลังส่ง…'; renderCard(c);
   try {
-    const saved = await call('saveMeasurement', withCode({ pid: c.pid, topic: 'RL', sub: rlSub(c), side: c.side, kmFrom: c.km, v1: Number(c.v1), v2: Number(c.v2), reads: readsTxt(c.readings), temp: c.temp, rh: c.rh, date: c.date, time: c.time, lat: c.lat, lng: c.lng, photoData: c.photoUrl ? '' : (c.photo || ''), photo: c.photoUrl || '', source: (!c.photo ? 'กรอกเอง' : c.edited ? 'ถ่ายรูปหน้าจอ (แก้ค่า)' : 'ถ่ายรูปหน้าจอ') + (c.lat !== '' ? ' · พิกัด' + (c.locSrc === 'พิกัดในรูปตอนถ่าย' ? 'จากรูป' : c.locSrc === 'มือถือตอนกดบันทึก' ? 'ตอนกดบันทึก' : 'ตอนถ่าย') : ''), force: c.force }), true);
+    if (c.linePhoto && !c.linePhotoUrl) { const r = await call('savePhoto', withCode({ dataUrl: c.linePhoto, topic: 'RL-line', pid: c.pid }), true); c.linePhotoUrl = r.photoUrl || ''; }
+    const lineCol = feat('line-photo'); // API รุ่นเก่ายังไม่มีคอลัมน์รูปเส้นสี → แนบลิงก์ไว้ในหมายเหตุแทน
+    const saved = await call('saveMeasurement', withCode({ linePhoto: lineCol ? c.linePhotoUrl || '' : '', note: !lineCol && c.linePhotoUrl ? 'รูปเส้นสี: ' + c.linePhotoUrl : '', pid: c.pid, topic: 'RL', sub: rlSub(c), side: c.side, kmFrom: c.km, v1: Number(c.v1), v2: Number(c.v2), reads: readsTxt(c.readings), temp: c.temp, rh: c.rh, date: c.date, time: c.time, lat: c.lat, lng: c.lng, photoData: c.photoUrl ? '' : (c.photo || ''), photo: c.photoUrl || '', source: (!c.photo ? 'กรอกเอง' : c.edited ? 'ถ่ายรูปหน้าจอ (แก้ค่า)' : 'ถ่ายรูปหน้าจอ') + (c.lat !== '' ? ' · พิกัด' + (c.locSrc === 'พิกัดในรูปตอนถ่าย' ? 'จากรูป' : c.locSrc === 'มือถือตอนกดบันทึก' ? 'ตอนกดบันทึก' : 'ตอนถ่าย') : ''), force: c.force }), true);
     c.status = 'saved'; c.point = saved.point; c.result = saved.result; c.msg = 'บันทึกแล้ว';
-    DB.del(c.cid); c.photo = c.photo ? toThumb(c.photo) : '';
+    DB.del(c.cid); c.photo = c.photo ? toThumb(c.photo) : ''; c.linePhoto = c.linePhoto ? toThumb(c.linePhoto) : '';
     if (c.pid === S.pid) { S.meas.push(saved); renderRecent(); }
   } catch (e) {
     const m = errMsg(e);
@@ -794,6 +905,7 @@ async function pumpSave() {
   }
   saving = false; renderCard(c); renderQbar(); pumpSave();
 }
+function feat(f) { return !!(S.boot && (S.boot.features || []).includes(f)); }
 function toThumb(d) { const i = new Image(); i.src = d; try { const cv = document.createElement('canvas'); cv.width = 112; cv.height = Math.round(112 * (i.height / i.width || 1.33)); cv.getContext('2d').drawImage(i, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.7); } catch (e) { return d; } }
 function stCls(c) { return c.status === 'saved' ? 'ok' : ['error', 'readfail', 'dup'].includes(c.status) ? 'bad' : c.status === 'ready' && (c.conf !== 'high' || c.blurry) ? 'warn' : ''; }
 function cardHtml(c) {
@@ -802,16 +914,19 @@ function cardHtml(c) {
   const dis = busy ? ' disabled' : '';
   const seg = (cls, key, opts, val) => '<div class="seg ' + cls + '" role="group">' + opts.map(([v, l]) => '<button type="button" data-' + key + '="' + v + '" aria-pressed="' + (val === v) + '"' + dis + '>' + l + '</button>').join('') + '</div>';
   const shot = '<button type="button" class="shot' + (c.photo ? ' has' : '') + '" data-act="' + (c.photo ? 'zoom' : 'cam') + '"' + dis + ' aria-label="' + (c.photo ? 'ถ่ายรูปใหม่' : 'ถ่ายรูป') + '">' + (c.photo ? '<img src="' + c.photo + '" alt="รูปหน้าจอเครื่อง">' : '<span class="plus">+</span><span class="lbl">ถ่ายรูป</span>') + '</button>';
-  const meta = [c.temp !== '' ? c.temp + ' °C' : '', c.rh !== '' ? c.rh + ' %rH' : '', c.time ? c.date.split('-').reverse().join('.') + ' ' + c.time : '', locTxt(c), c.colorAuto ? 'สีเส้นจากรูป' : ''].filter(Boolean).join(' · ');
+  const meta = [c.temp !== '' ? c.temp + ' °C' : '', c.rh !== '' ? c.rh + ' %rH' : '', c.time ? c.date.split('-').reverse().join('.') + ' ' + c.time : '', locTxt(c), c.colorAuto === 'line' ? 'ระบบเลือกสีจากรูปเส้นสี (แตะเปลี่ยนได้)' : c.colorAuto ? 'ระบบเลือกสีเส้นจากรูป (แตะเปลี่ยนได้)' : ''].filter(Boolean).join(' · ');
   const warn = c.photo && (c.blurry || c.status === 'readfail' || (c.status === 'ready' && c.conf !== 'high'))
     ? '<div class="reads" style="background:var(--warnBg)">' + (c.blurry ? 'ภาพไม่คมชัด ค่าที่อ่านได้อาจคลาดเคลื่อน · ' : '') + (c.status === 'readfail' ? 'ไม่สามารถอ่านค่าจากภาพได้ · ' : c.status === 'ready' && c.conf !== 'high' ? 'ค่าเฉลี่ยไม่สอดคล้องกับค่ารายครั้งบนหน้าจอเครื่องวัด · ' : '') + 'แตะภาพเพื่อขยายแล้วตรวจสอบค่า หรือ <button type="button" class="del" data-act="cam"' + (busy ? ' disabled' : '') + '>ถ่ายภาพใหม่</button></div>' : '';
   const reads = c.readings && c.readings.length ? '<div class="reads">ค่าที่อ่านได้: ' + esc(readsTxt(c.readings)) + ' · <b>X̄ ' + esc(Number(c.v1).toFixed(1)) + ' / ' + esc(Number(c.v2).toFixed(1)) + '</b></div>' : '';
   const kmBad = c.km !== '' && isNaN(parseKm(c.km));
   const acts = c.status === 'dup' ? '<button type="button" data-act="force">บันทึกซ้ำ</button><button type="button" data-act="drop">ลบจุดนี้</button>'
     : '<button type="button" class="primary" data-act="save"' + (cardReady(c) ? '' : ' disabled') + '>' + (busy ? 'กำลังบันทึก…' : c.status === 'error' ? 'ลองบันทึกอีกครั้ง' : 'บันทึก') + '</button><button type="button" data-act="drop"' + dis + '>ลบ</button>';
-  return '<article class="pt" data-cid="' + c.cid + '"><div class="ph">' + shot + '<button type="button" class="gal" data-act="gal"' + dis + '>เลือกภาพจากคลัง</button></div><div>' +
+  const lshot = '<div class="lnh">รูปเส้นสี (ไม่บังคับ)</div><button type="button" class="lshot' + (c.linePhoto ? ' has' : '') + '" data-act="' + (c.linePhoto ? 'lzoom' : 'lcam') + '"' + dis + ' aria-label="ถ่ายรูปเส้นสี">' + (c.linePhoto ? '<img src="' + c.linePhoto + '" alt="รูปเส้นสี">' : '<span class="plus">+</span>ถ่ายรูป') + '</button>' +
+    '<div class="lrow"><button type="button" data-act="lgal"' + dis + '>คลังภาพ</button>' + (c.linePhoto ? '<button type="button" data-act="ldel"' + dis + '>ลบ</button>' : '') + '</div>';
+  return '<article class="pt" data-cid="' + c.cid + '"><div class="ph">' + shot + '<button type="button" class="gal" data-act="gal"' + dis + '>เลือกภาพจากคลัง</button>' + lshot + '</div><div>' +
     '<div class="top"><b>จุดใหม่</b><span class="st ' + stCls(c) + '">' + esc(c.msg) + '</span></div>' +
     '<div class="segs">' + seg('side', 's', [['LT', 'ซ้ายทาง'], ['RT', 'ขวาทาง']], c.side) + seg('color', 'c', [['สีขาว', 'สีขาว'], ['สีเหลือง', 'สีเหลือง']], c.color) + '</div>' +
+    ((c.photo || c.linePhoto) && !c.color && (c.colorScan || c.lineScan) ? '<div class="reads" style="background:var(--warnBg)">ระบบมองไม่เห็นเส้นสีในภาพ · โปรดเลือกสีเส้น' + (c.linePhoto ? '' : ' หรือถ่ายรูปเส้นสีเพิ่ม') + '</div>' : '') +
     '<label class="km">กม. ที่ตรวจวัด (ไม่บังคับ)<input data-f="km" inputmode="decimal" placeholder="เช่น 101+250" value="' + esc(c.km) + '"' + dis + (kmBad ? ' style="border-color:var(--fail)"' : '') + '></label>' +
     '<div class="vals"><label>RL ค่าเฉลี่ย X̄ (mcd/m²/lx)<input data-f="v1" inputmode="decimal" value="' + esc(c.v1) + '"' + dis + ' placeholder="' + (c.status === 'reading' ? '…' : '') + '"></label><label>Qd ค่าเฉลี่ย X̄ (mcd/m²/lx)<input data-f="v2" inputmode="decimal" value="' + esc(c.v2) + '"' + dis + ' placeholder="' + (c.status === 'reading' ? '…' : '') + '"></label></div>' +
     reads + warn + (meta ? '<div class="meta">' + esc(meta) + '</div>' : '') +
@@ -851,6 +966,10 @@ $('cards').addEventListener('click', e => {
   else if (b.dataset.act === 'cam') { openCamera(c.cid); return; }
   else if (b.dataset.act === 'zoom') { openZoom(c); return; }
   else if (b.dataset.act === 'gal') { target = c.cid; $('galIn').click(); return; }
+  else if (b.dataset.act === 'lcam') { openCamera(c.cid, 'line'); return; }
+  else if (b.dataset.act === 'lgal') { target = c.cid; $('lineGalIn').click(); return; }
+  else if (b.dataset.act === 'lzoom') { openZoom(c, 'line'); return; }
+  else if (b.dataset.act === 'ldel') { Object.assign(c, { linePhoto: '', linePhotoUrl: '', lineScan: null }); if (c.colorAuto === 'line') { c.color = ''; c.colorAuto = false; if (c.colorScan && c.colorScan.color) { c.color = c.colorScan.color; c.colorAuto = true; } } DB.put(c); renderCard(c); return; }
   else if (b.dataset.act === 'save') {
     if (!cardReady(c)) return;
     if (!c.photo) { // พิมพ์ค่าเอง: เก็บพิกัดมือถือ ณ ตอนกดบันทึก
@@ -881,6 +1000,7 @@ $('cards').addEventListener('input', e => {
 $('cards').addEventListener('focusout', e => { const art = e.target.closest('[data-cid]'); const c = art && cardById(art.dataset.cid); if (c) setTimeout(() => renderCard(c), 0); });
 $('sideDefault').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.side = b.dataset.s; store.set('side', S.side); renderQbar(); });
 $('bAddPt').addEventListener('click', () => { const c = newCard(); if (c) setTimeout(() => { const el = document.querySelector('[data-cid="' + c.cid + '"]'); if (el) el.scrollIntoView({ block: 'nearest' }); }, 0); });
+['lineCamIn', 'lineGalIn'].forEach(id => $(id).addEventListener('change', () => { const f = $(id).files[0]; $(id).value = ''; const c = cardById(target); if (f && c) attachLine(c, f); }));
 $('camIn').addEventListener('change', () => { const f = $('camIn').files[0]; $('camIn').value = ''; const c = cardById(target); if (f && c) attachPhoto(c, f, 'cam'); });
 $('galIn').addEventListener('change', () => {
   const fs = [...$('galIn').files]; $('galIn').value = ''; const c = cardById(target); if (!fs.length || !c) return;
@@ -893,11 +1013,48 @@ window.addEventListener('online', () => { const r = S.cards.filter(c => c.status
 window.addEventListener('beforeunload', e => { if (S.cards.some(c => c.status === 'queued' || c.status === 'saving')) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- กล้องในแอป (เปิดกล้องหลังทันที ไม่ผ่านหน้าเลือกรูป) ---------- */
-let camStream = null;
-function stopCamera() { if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; $('camVideo').srcObject = null; $('cam').hidden = true; setTimeout(nextAlert, 300); }
+let camStream = null, camTrack = null, camFoc = null, camRingT = 0;
+function stopCamera() { if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; camTrack = null; camFoc = null; $('camVideo').srcObject = null; $('camRing').hidden = true; $('camFocus').hidden = true; $('cam').hidden = true; setTimeout(nextAlert, 300); }
+/* โฟกัส: แตะจอ = โฟกัสและวัดแสงที่จุดนั้น (Chrome บน Android) · ถ้าเครื่องไม่รองรับ แสดงแถบปรับระยะโฟกัส หรือปุ่มไปใช้กล้องของเครื่อง */
+function setupFocus() {
+  camTrack = camStream && camStream.getVideoTracks()[0]; camFoc = { tap: false, dist: null, modes: [] };
+  let caps = {}; try { caps = camTrack && camTrack.getCapabilities ? camTrack.getCapabilities() || {} : {}; } catch (e) {}
+  const sup = navigator.mediaDevices.getSupportedConstraints ? navigator.mediaDevices.getSupportedConstraints() : {};
+  camFoc.modes = caps.focusMode || [];
+  camFoc.poi = !!sup.pointsOfInterest;
+  camFoc.tap = camFoc.modes.includes('single-shot') || (camFoc.poi && camFoc.modes.includes('continuous'));
+  if (caps.focusDistance && caps.focusDistance.max > caps.focusDistance.min && camFoc.modes.includes('manual')) camFoc.dist = caps.focusDistance;
+  if (camFoc.modes.includes('continuous')) camTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+  const box = $('camFocus'), dist = $('camDist');
+  if (camFoc.tap) { box.hidden = true; return; }
+  box.hidden = false; dist.hidden = !camFoc.dist;
+  $('camFocusTxt').textContent = camFoc.dist ? 'เลื่อนปรับโฟกัส (ซ้าย = ใกล้)' : 'กล้องในแอปของเครื่องนี้แตะโฟกัสไม่ได้';
+  if (camFoc.dist) { const st = camTrack.getSettings ? camTrack.getSettings() : {}; const f = camFoc.dist; dist.value = st.focusDistance != null ? Math.round((st.focusDistance - f.min) / (f.max - f.min) * 100) : 20; }
+}
+async function tapFocus(ev) {
+  if (!camTrack || !camFoc) return;
+  const v = $('camVideo'), r = v.getBoundingClientRect();
+  if (!v.videoWidth || !r.width) return;
+  // วิดีโอแสดงแบบ object-fit:cover → แปลงตำแหน่งที่แตะเป็นตำแหน่งบนภาพจริง (0–1)
+  const sc = Math.max(r.width / v.videoWidth, r.height / v.videoHeight), dw = v.videoWidth * sc, dh = v.videoHeight * sc;
+  const x = Math.min(1, Math.max(0, (ev.clientX - r.left + (dw - r.width) / 2) / dw)), y = Math.min(1, Math.max(0, (ev.clientY - r.top + (dh - r.height) / 2) / dh));
+  const ring = $('camRing'); ring.style.left = (ev.clientX - $('cam').getBoundingClientRect().left) + 'px'; ring.style.top = (ev.clientY - $('cam').getBoundingClientRect().top) + 'px';
+  ring.hidden = false; ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go');
+  clearTimeout(camRingT); camRingT = setTimeout(() => { ring.hidden = true; }, 1600);
+  if (!camFoc.tap) return;
+  const mode = camFoc.modes.includes('single-shot') ? 'single-shot' : 'continuous';
+  const tries = camFoc.poi ? [{ pointsOfInterest: [{ x, y }], focusMode: mode, exposureMode: 'continuous' }, { pointsOfInterest: [{ x, y }], focusMode: mode }, { focusMode: mode }] : [{ focusMode: mode }];
+  for (const t of tries) { try { await camTrack.applyConstraints({ advanced: [t] }); return; } catch (e) {} }
+}
+$('camVideo').addEventListener('pointerdown', e => { if (e.isPrimary !== false) tapFocus(e); });
+$('camDist').addEventListener('input', () => { const f = camFoc && camFoc.dist; if (!f) return; const d = f.min + (f.max - f.min) * $('camDist').value / 100; camTrack.applyConstraints({ advanced: [{ focusMode: 'manual', focusDistance: d }] }).catch(() => {}); });
+$('camNative2').addEventListener('click', () => { const k = camKind; stopCamera(); $(k === 'line' ? 'lineCamIn' : 'camIn').click(); });
 function camFail(text) { $('camVideo').hidden = true; $('camShot').disabled = true; $('camMsg').hidden = false; $('camMsgTxt').textContent = text; }
-async function openCamera(cid) {
-  target = cid; $('toast').hidden = true;
+let camKind = 'screen';
+const CAM_TIP = { screen: $('cam').querySelector('.ctop').innerHTML, line: 'ถ่ายเฉพาะเส้นสีให้เต็มภาพ · ให้เห็นพื้นทางด้านข้างเล็กน้อย · ไม่บังคับ' };
+async function openCamera(cid, kind) {
+  target = cid; camKind = kind === 'line' ? 'line' : 'screen'; $('toast').hidden = true;
+  $('cam').querySelector('.ctop').innerHTML = CAM_TIP[camKind];
   $('cam').hidden = false; $('camMsg').hidden = true; $('camVideo').hidden = false; $('camShot').disabled = true;
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { camFail('เบราว์เซอร์นี้เปิดกล้องในแอปไม่ได้' + inAppHint()); return; }
   try {
@@ -906,6 +1063,7 @@ async function openCamera(cid) {
     $('camVideo').srcObject = camStream;
     await $('camVideo').play().catch(() => {});
     $('camShot').disabled = false;
+    try { setupFocus(); } catch (e) {}
   } catch (e) {
     const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
     camFail(denied ? 'ยังไม่ได้อนุญาตให้แอปใช้กล้อง — อนุญาตกล้องในการตั้งค่าเบราว์เซอร์ หรือใช้กล้องของเครื่องแทน' + inAppHint() : 'เปิดกล้องไม่ได้ (' + (e && e.name || 'error') + ')' + inAppHint());
@@ -916,11 +1074,12 @@ $('camShot').addEventListener('click', () => {
   if (!v.videoWidth || !c) return;
   const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight;
   cv.getContext('2d').drawImage(v, 0, 0);
-  cv.toBlob(b => { stopCamera(); if (b) attachPhoto(c, b, 'cam'); }, 'image/jpeg', 0.9);
+  const kind = camKind;
+  cv.toBlob(b => { stopCamera(); if (b) (kind === 'line' ? attachLine(c, b) : attachPhoto(c, b, 'cam')); }, 'image/jpeg', 0.9);
 });
 $('camCancel').addEventListener('click', stopCamera);
-$('camGal').addEventListener('click', () => { stopCamera(); $('galIn').click(); });
-$('camNative').addEventListener('click', () => { stopCamera(); $('camIn').click(); });
+$('camGal').addEventListener('click', () => { const k = camKind; stopCamera(); $(k === 'line' ? 'lineGalIn' : 'galIn').click(); });
+$('camNative').addEventListener('click', () => { const k = camKind; stopCamera(); $(k === 'line' ? 'lineCamIn' : 'camIn').click(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('cam').hidden) stopCamera(); $('zoomView').hidden = true; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !$('cam').hidden) stopCamera(); });
 
@@ -945,13 +1104,14 @@ async function nextAlert() {
 
 /* ---------- ขยายดูรูปเพื่ออ่านตัวเลขเอง ---------- */
 let zoomCid = '';
-function openZoom(c) {
-  zoomCid = c.cid; $('zoomImg').src = c.photo; $('zoomImg').style.width = '220%'; $('toast').hidden = true; $('zoomView').hidden = false;
+let zoomKind = 'screen';
+function openZoom(c, kind) {
+  zoomCid = c.cid; zoomKind = kind === 'line' ? 'line' : 'screen'; $('zoomImg').src = zoomKind === 'line' ? c.linePhoto : c.photo; $('zoomImg').style.width = '220%'; $('toast').hidden = true; $('zoomView').hidden = false;
   setTimeout(() => { const box = $('zoomImg').parentElement; box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2; box.scrollTop = box.scrollHeight * 0.12; }, 50);
 }
 $('zoomClose').addEventListener('click', () => { $('zoomView').hidden = true; });
 $('zoomFit').addEventListener('click', () => { $('zoomImg').style.width = $('zoomImg').style.width === '100%' ? '220%' : '100%'; });
-$('zoomRetake').addEventListener('click', () => { $('zoomView').hidden = true; openCamera(zoomCid); });
+$('zoomRetake').addEventListener('click', () => { $('zoomView').hidden = true; openCamera(zoomCid, zoomKind); });
 
 /* ---------- เปิดผ่านเบราว์เซอร์ในแอป LINE / Facebook ---------- */
 const UA = navigator.userAgent || '';
@@ -1162,7 +1322,7 @@ function renderMap() {
   const pts = S.meas.filter(m => m.lat !== '' && m.lng !== '' && m.lat != null && (S.mapTopic === 'ALL' || m.topic === S.mapTopic));
   pts.forEach(m => {
     const t = TOPICS[m.topic];
-    const html = '<b>' + esc(t.name) + ' · จุดที่ ' + esc(m.point) + '</b><br>' + esc(m.sub) + (m.side ? ' · ' + esc(sideTxt(m.side)) : '') + (m.kmFrom !== '' ? ' · กม. ' + esc(fmtKm(m.kmFrom)) : '') + '<br>' + esc(t.v1) + ' ' + esc(fmtN(m.v1, 3)) + (m.v2 !== '' ? ' · ' + esc(t.v2) + ' ' + esc(fmtN(m.v2)) : '') + '<br>' + esc(m.result) + ' — ' + esc(m.detail) + '<br>' + esc(m.date) + ' ' + esc(m.time || '') + ' · ' + esc(m.by) + (m.photo && m.photo !== 'demo' ? '<br><a href="' + esc(m.photo) + '" target="_blank" rel="noopener">ดูรูป</a>' : '');
+    const html = '<b>' + esc(t.name) + ' · จุดที่ ' + esc(m.point) + '</b><br>' + esc(m.sub) + (m.side ? ' · ' + esc(sideTxt(m.side)) : '') + (m.kmFrom !== '' ? ' · กม. ' + esc(fmtKm(m.kmFrom)) : '') + '<br>' + esc(t.v1) + ' ' + esc(fmtN(m.v1, 3)) + (m.v2 !== '' ? ' · ' + esc(t.v2) + ' ' + esc(fmtN(m.v2)) : '') + '<br>' + esc(m.result) + ' — ' + esc(m.detail) + '<br>' + esc(m.date) + ' ' + esc(m.time || '') + ' · ' + esc(m.by) + (m.photo && m.photo !== 'demo' ? '<br><a href="' + esc(m.photo) + '" target="_blank" rel="noopener">ดูรูป</a>' : '') + (m.linePhoto && m.linePhoto !== 'demo' ? ' · <a href="' + esc(m.linePhoto) + '" target="_blank" rel="noopener">รูปเส้นสี</a>' : '');
     L.circleMarker([m.lat, m.lng], { radius: 7, color: '#fff', weight: 1.5, fillColor: col(m.result), fillOpacity: .95 }).bindPopup(html).addTo(layer);
   });
   $('mCount').textContent = pts.length + ' จุดที่มีพิกัด จาก ' + S.meas.filter(m => S.mapTopic === 'ALL' || m.topic === S.mapTopic).length + ' จุด';
