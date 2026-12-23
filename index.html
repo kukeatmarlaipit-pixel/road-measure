@@ -162,6 +162,8 @@ h2{font-size:clamp(22px,4vw,30px);margin-bottom:12px}h3{font-size:18px;margin:4p
     <div id="cards"></div>
   </div>
 
+  <div id="iriPanel" hidden><iframe id="iriFrame" title="IRI จากไฟล์ MDB" style="display:block;width:100%;height:480px;border:0"></iframe></div>
+
   <form class="card" id="fRec" novalidate hidden>
     <div class="grid">
       <label>ประเภทย่อย<select id="rSub"></select></label>
@@ -183,7 +185,7 @@ h2{font-size:clamp(22px,4vw,30px);margin-bottom:12px}h3{font-size:18px;margin:4p
     <button class="primary" id="bSave" type="submit">บันทึก</button>
   </form>
 
-  <h3>บันทึกแล้วในโครงการนี้</h3>
+  <h3 id="recentH">บันทึกแล้วในโครงการนี้</h3>
   <div class="card scroll" id="recent"></div>
 </section>
 
@@ -638,13 +640,13 @@ function modal(title, bodyHtml, buttons) {
 const confirmBox = (title, msg, okLabel) => modal(title, '<p>' + esc(msg) + '</p>', [{ label: 'ยกเลิก', value: false }, { label: okLabel || 'ตกลง', value: true, primary: true }]);
 
 /* ---------- เชื่อมต่อ Apps Script หรือโหมดตัวอย่าง ---------- */
-const APP_VER = 8; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v8")
+const APP_VER = 9; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v9")
 const API_URL = ((window.APP_CONFIG || {}).API_URL || '').trim();   // ตั้งใน config.js (หน้าแอปบน GitHub Pages)
 const GAS = typeof google !== 'undefined' && google.script && google.script.run; // เปิดผ่านลิงก์ /exec
 const LIVE = !!(API_URL || GAS);
 const OFFLINE = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (สัญญาณอ่อนหรือไม่มีอินเทอร์เน็ต)';
 async function fetchApi(fn, arg) {
-  const slow = fn === 'readScreenPhoto' || fn === 'saveMeasurement' || fn === 'importMeasurements';
+  const slow = fn === 'readScreenPhoto' || fn === 'saveMeasurement' || fn === 'importMeasurements' || fn === 'saveIri';
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = ctl ? setTimeout(() => ctl.abort(), slow ? 90000 : 30000) : null;
   let r, j;
@@ -683,7 +685,7 @@ const Mock = (() => {
   const projects = [].map((p, i) => Object.assign({}, p, { id: 'P' + String(i + 1).padStart(3, '0'), kmFrom: parseKm(p.kmFrom), kmTo: parseKm(p.kmTo), progressDate: '', surface: 'แอสฟัลต์', rlPhase: 'ตรวจรับ', d0: i === 1 ? 450 : '', note: '' }));
   const criteria = [["RL","สีขาว (ตรวจรับ)","RL",">=",200,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 2.3 (ตรวจรับ, geometry 30 ม.) ข้อ 2.3.2","ยืนยันแล้ว"],["RL","สีขาว (ตรวจรับ)","Qd",">=",130,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 2.3 (ตรวจรับ, geometry 30 ม.) ข้อ 2.3.1","ยืนยันแล้ว"],["RL","สีเหลือง (ตรวจรับ)","RL",">=",130,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 2.3 (ตรวจรับ, geometry 30 ม.) ข้อ 2.3.2","ยืนยันแล้ว"],["RL","สีเหลือง (ตรวจรับ)","Qd",">=",100,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 2.3 (ตรวจรับ, geometry 30 ม.) ข้อ 2.3.1","ยืนยันแล้ว"],["RL","สีขาว (ระยะประกัน)","RL",">=",100,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 3.2 (หลังใช้งาน ระยะประกัน 24 เดือน ตรวจเดือนที่ 12 และ 24, geometry 30 ม.) ข้อ 3.2.2","ยืนยันแล้ว"],["RL","สีขาว (ระยะประกัน)","Qd",">=",65,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 3.2 (หลังใช้งาน ระยะประกัน 24 เดือน ตรวจเดือนที่ 12 และ 24, geometry 30 ม.) ข้อ 3.2.1","ยืนยันแล้ว"],["RL","สีเหลือง (ระยะประกัน)","RL",">=",65,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 3.2 (หลังใช้งาน ระยะประกัน 24 เดือน ตรวจเดือนที่ 12 และ 24, geometry 30 ม.) ข้อ 3.2.2","ยืนยันแล้ว"],["RL","สีเหลือง (ระยะประกัน)","Qd",">=",50,"mcd/m²/lx","ข้อกำหนดสีตีเส้น ข้อ 3.2 (หลังใช้งาน ระยะประกัน 24 เดือน ตรวจเดือนที่ 12 และ 24, geometry 30 ม.) ข้อ 3.2.1","ยืนยันแล้ว"],["IRI","ผิวแอสฟัลต์","IRI","<=",2.4,"m/km","TOR กรมทางหลวง (แขวงทางหลวงราชบุรี, พ.ย. 2568): ทางตรง/ทางทั่วไป ≤ 2.4; โค้ง R<40 ม. และสะพานกลับรถ ยกเว้นการวัด","ค่าเริ่มต้น-ต้องยืนยัน"],["IRI","ผิวคอนกรีต","IRI","<=",2.4,"m/km","TOR กรมทางหลวง (แขวงทางหลวงราชบุรี, พ.ย. 2568)","ค่าเริ่มต้น-ต้องยืนยัน"],["FWD","ทั้งหมด","D0","<=","","ไมครอน","ใส่ค่าการแอ่นตัวที่ยอมให้ตามการออกแบบ หรือใส่รายโครงการในชีต \"โครงการ\" (ค่าในชีตโครงการมาก่อน)","ค่าเริ่มต้น-ต้องยืนยัน"],["SKID","ผิวทาง","BPN",">=",45,"BPN","ค่าที่ใช้แพร่หลายในต่างประเทศ (BPN 45) — ตรวจกับข้อกำหนดกรมทางหลวง","ค่าเริ่มต้น-ต้องยืนยัน"],["SKID","สีตีเส้น","BPN",">=",45,"BPN","ค่าที่ใช้แพร่หลายในต่างประเทศ (BPN 45) — ตรวจกับข้อกำหนดกรมทางหลวง","ค่าเริ่มต้น-ต้องยืนยัน"]].map(r => ({ topic: r[0], sub: r[1], ind: r[2], op: normOp(r[3]), val: r[4], unit: r[5], src: r[6], status: r[7] }));
   const people = { 'DM1234': { code: 'DM1234', name: 'ผู้ตรวจวัดตัวอย่าง', position: 'โหมดตัวอย่าง' } };
-  const meas = []; let n = 0;
+  const meas = [], iri = []; let n = 0;
   const pmap = () => Object.fromEntries(projects.map(p => [p.id, p]));
   function add(m) {
     const p = pmap()[m.pid];
@@ -702,7 +704,7 @@ const Mock = (() => {
     .forEach(([km, sub, b]) => { const [la, lo] = loc(km); add({ pid: 'P002', topic: 'SKID', sub, date: '2026-12-14', kmFrom: km, side: 'LT', lat: la, lng: lo, v1: b, temp: 31 }); });
   const screens = { 'สีขาว': '#/5 RL Qd 4 180 119 3 180 119 X 180.0 119.0 Job: Default 30.0 °C 58 %rH 14.12.2026 08:34', 'สีเหลือง': '#/5 RL Qd 2 122 89 1 122 89 X 122.0 89.0 Job: Default 30.3 °C 59 %rH 14.12.2026 08:35' };
   return {
-    getBootstrap: () => ({ version: 'ตัวอย่าง', features: ['line-photo'], topics: TOPICS, projects: projects.slice(), criteria: criteria.slice() }),
+    getBootstrap: () => ({ version: 'ตัวอย่าง', features: ['line-photo', 'iri-mdb'], topics: TOPICS, projects: projects.slice(), criteria: criteria.slice() }),
     login(code) { const p = people[String(code).toUpperCase().replace(/[\s\-_.]/g, '')]; if (!p) throw new Error('AUTH: ไม่พบผู้เข้าใช้หรือรหัสไม่ถูกต้อง (โหมดตัวอย่าง: DM / 1234)'); return p; },
     saveProject(p) { if (!String(p.name || '').trim()) throw new Error('กรุณาใส่ชื่อโครงการ'); let id = p.id; const o = Object.assign({}, p, { kmFrom: parseKm(p.kmFrom), kmTo: parseKm(p.kmTo), d0: p.d0 === '' ? '' : Number(p.d0), seq: p.seq === '' ? '' : Number(p.seq), progress: p.progress === '' ? '' : Number(p.progress), length: p.length === '' ? Math.round((parseKm(p.kmTo) - parseKm(p.kmFrom)) * 1000) / 1000 : Number(p.length) }); delete o.code; if (id) { const i = projects.findIndex(x => x.id === id); projects[i] = Object.assign(projects[i], o); this.recomputeAll(); } else { o.id = id = 'P' + String(projects.length + 1).padStart(3, '0'); projects.push(o); } return { id, projects: projects.slice() }; },
     saveMeasurement(m) {
@@ -719,7 +721,9 @@ const Mock = (() => {
     deleteMeasurement(r) { const who = this.login(r.code); const i = meas.findIndex(m => m.id === r.id); if (i < 0) throw new Error('ไม่พบรายการ'); if (meas[i].code !== who.code) throw new Error('ลบได้เฉพาะรายการที่ตนเองบันทึก (รายการนี้บันทึกโดย ' + meas[i].by + ')'); meas.splice(i, 1); return true; },
     recomputeAll() { const pm = pmap(); meas.forEach(m => Object.assign(m, evaluateOne(m, criteria, pm[m.pid]))); return meas.length; },
     readScreenPhoto: r => Object.assign(parseScreen(screens[r.hintColor] || screens['สีขาว'], 'RL'), { demo: true, photoUrl: r.savePhoto === false ? '' : 'demo' }),
-    savePhoto: () => ({ photoUrl: 'demo' })
+    savePhoto: () => ({ photoUrl: 'demo' }),
+    getIri: pid => { const r = iri.filter(x => x.pid === pid); return { rows: r.map(x => x.row), set: r.length ? r[r.length - 1].set : null }; },
+    saveIri(q) { const who = this.login(q.code), hit = x => x.pid === q.pid && q.summary.some(o => o['ฝั่ง'] === x.row.side && o['รหัสการวัด'] === x.row.survey), old = iri.filter(hit); if (old.length && !q.replace) throw new Error('DUPLICATE: เคยบันทึกแล้ว ' + old.map(x => x.row.side + ' ' + x.row.survey + ' (โดย ' + x.row.by + ')').join(', ')); old.forEach(x => iri.splice(iri.indexOf(x), 1)); q.summary.forEach(o => iri.push({ pid: q.pid, set: q.set, row: { ts: today() + ' ' + new Date().toTimeString().slice(0, 5), side: o['ฝั่ง'], survey: o['รหัสการวัด'], date: o['วันที่วัด'], avg: o['IRI เฉลี่ย'], result: o['ผล'], by: who.name } })); return { summary: q.summary.length, bins: q.bins.length, replaced: old.length }; }
   };
 })();
 
@@ -748,7 +752,7 @@ function showLogin(msg) {
 $('loginUser').addEventListener('input', () => { const v = $('loginUser').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2); $('loginUser').value = v; if (v.length === 2) $('loginCode').focus(); });
 $('loginCode').addEventListener('input', () => { $('loginCode').value = $('loginCode').value.replace(/\D/g, '').slice(0, 4); });
 function logout(msg) { S.user = null; store.set('user', null); $('who').hidden = true; showLogin(msg); }
-function renderWho() { $('who').hidden = !S.user; if (S.user) $('whoName').textContent = 'ผู้ตรวจวัด: ' + S.user.name; }
+function renderWho() { $('who').hidden = !S.user; if (S.user) $('whoName').textContent = 'ผู้ตรวจวัด: ' + S.user.name;  if (S.boot && $('iriFrame').getAttribute('src')) iriProject(); }
 $('fLogin').addEventListener('submit', async e => {
   e.preventDefault();
   const u = $('loginUser').value.trim().toUpperCase(), pin = $('loginCode').value.trim();
@@ -802,6 +806,7 @@ async function editProject(p) {
   renderPicker(); await loadProject(); toast('บันทึกโครงการแล้ว');
 }
 async function loadProject() {
+  if ($('iriFrame').getAttribute('src')) iriProject(); // บอกหน้า IRI ทันทีที่เปลี่ยนโครงการ ไม่รอโหลดข้อมูล
   S.meas = S.pid ? await guarded(() => call('getMeasurements', S.pid)) : [];
   renderRecent(); refreshForm(); renderCards(); renderCurrentView();
 }
@@ -1148,7 +1153,9 @@ function renderTopicBtns() {
 function defaultSub(t) { const p = proj(); if ((t === 'IRI' || t === 'FWD') && p && p.surface === 'คอนกรีต') return 'ผิวคอนกรีต'; return TOPICS[t].subs[0]; }
 function refreshForm() {
   const isRL = S.topic === 'RL';
-  $('rlPanel').hidden = !isRL; $('fRec').hidden = isRL;
+  const isIri = S.topic === 'IRI' && feat('iri-mdb'); // API รุ่นก่อน 3.4.0 ยังใช้ฟอร์มกรอกเองเหมือนเดิม
+  $('rlPanel').hidden = !isRL; $('fRec').hidden = isRL || isIri; $('iriPanel').hidden = !isIri; $('recentH').hidden = $('recent').hidden = isIri && !S.meas.some(m => m.topic === 'IRI'); // ยังเห็น/ลบค่า IRI ที่เคยกรอกเองได้
+  if (isIri) { iriOpen(); return; }
   if (isRL) { renderQbar(); return; }
   const t = TOPICS[S.topic];
   const keep = $('rSub').value;
@@ -1377,6 +1384,23 @@ function renderCrit() {
 }
 
 /* ---------- มุมมอง ---------- */
+/* ---------- IRI จากไฟล์ MDB: หน้า iri/ ฝังใน iframe คุยกันผ่าน postMessage ---------- */
+const IRI_FN = ['getIri', 'saveIri'];
+function iriSend(m) { const w = $('iriFrame').contentWindow; if (w) w.postMessage(m, '*'); }
+function iriProject() { const p = proj(); iriSend({ iri: 'project', project: p ? { id: p.id, name: p.name, hwy: String(p.hwy || ''), surface: p.surface, kmFrom: p.kmFrom, kmTo: p.kmTo } : null, user: S.user ? { name: S.user.name, position: S.user.position || '' } : null }); }
+function iriOpen() { const f = $('iriFrame'); if (!f.getAttribute('src')) f.src = 'iri/index.html'; else iriProject(); }
+window.addEventListener('message', async e => {
+  const d = e.data; if (!d || !d.iri || e.source !== $('iriFrame').contentWindow) return;
+  if (d.iri === 'ready') iriProject();
+  else if (d.iri === 'h') $('iriFrame').style.height = Math.max(200, Number(d.h) || 0) + 'px';
+  else if (d.iri === 'call') {
+    if (!IRI_FN.includes(d.fn)) return;
+    try {
+      if (d.fn === 'saveIri' && (!d.arg || d.arg.pid !== S.pid)) { iriProject(); throw new Error('โครงการที่เลือกเปลี่ยนไปแล้ว ยังไม่ได้บันทึก'); }
+      const data = await call(d.fn, d.fn === 'saveIri' ? withCode(d.arg) : d.arg, d.fn === 'getIri'); iriSend({ iri: 'reply', id: d.id, ok: true, data }); }
+    catch (err) { const m = errMsg(err); if (m.startsWith('AUTH:')) logout(m.slice(5).trim()); iriSend({ iri: 'reply', id: d.id, ok: false, error: m }); }
+  }
+});
 let view = 'record';
 function renderCurrentView() {
   if (view === 'dash') renderDash().catch(() => {});
