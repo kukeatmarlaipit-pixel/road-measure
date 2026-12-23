@@ -1,7 +1,7 @@
 // Service worker: ทำให้ติดตั้งแอปได้ และเปิดหน้าแอปได้แม้สัญญาณอ่อน
 // ข้อมูลการวัดโหลดจาก Google ทุกครั้ง · จุดที่ยังไม่ได้ส่งเก็บในเครื่อง (IndexedDB) จนกว่าจะส่งสำเร็จ
 // เมื่อแก้ไฟล์แอป ให้เปลี่ยนเลขเวอร์ชันด้านล่าง ให้ตรงกับ APP_VER ใน index.html
-const VERSION = "roadcheck-v7";
+const VERSION = "roadcheck-v8";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest",
   "icons/logo.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
 const CDN = ["fonts.googleapis.com", "fonts.gstatic.com", "cdnjs.cloudflare.com"];

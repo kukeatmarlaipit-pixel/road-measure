@@ -43,6 +43,9 @@ header h1{font-size:clamp(22px,5vw,32px);font-weight:700}
 .pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr) auto;gap:8px;margin-top:10px}
 @media(max-width:600px){.pick{grid-template-columns:minmax(0,1fr) auto}.pick #pSel{grid-column:1/-1;grid-row:2}}
 .pick select{background:var(--asph2);border-color:#4a4d51;color:#f4f3ee}
+.ptype{display:grid;grid-template-columns:1fr 1fr;margin-top:10px;border:1px solid #4a4d51;border-radius:10px;overflow:hidden}
+.ptype button{border:0;border-radius:0;background:var(--asph2);color:#c9c8c2;min-height:42px;font-size:14px;font-weight:600;padding:6px 8px}
+.ptype button+button{border-left:1px solid #4a4d51}.ptype button[aria-pressed=true]{background:var(--yel);color:#1a1a1a}
 .pick button{background:var(--asph2);border-color:#4a4d51;color:#f4f3ee}
 .demo{background:var(--yel);color:var(--yelInk);font-size:13px;padding:6px 0}
 nav{position:sticky;top:0;z-index:500;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -55,6 +58,10 @@ nav button[aria-selected=true]{background:var(--asph);color:#fff}
     <div class="hrow">
       <h1>ตรวจวัดงานถนน</h1>
       <div class="who" id="who" hidden><span id="whoName"></span><button type="button" id="bLogout">ออกจากระบบ</button></div>
+    </div>
+    <div class="ptype" id="ptype" role="group" aria-label="ประเภทงาน">
+      <button type="button" data-pt="ระหว่างก่อสร้าง">งานระหว่างก่อสร้าง</button>
+      <button type="button" data-pt="ระยะประกันผลงาน">งานแล้วเสร็จ (ประกัน 2 ปี)</button>
     </div>
     <div class="pick">
       <select id="tSel" aria-label="เลือกทริป"></select>
@@ -631,7 +638,7 @@ function modal(title, bodyHtml, buttons) {
 const confirmBox = (title, msg, okLabel) => modal(title, '<p>' + esc(msg) + '</p>', [{ label: 'ยกเลิก', value: false }, { label: okLabel || 'ตกลง', value: true, primary: true }]);
 
 /* ---------- เชื่อมต่อ Apps Script หรือโหมดตัวอย่าง ---------- */
-const APP_VER = 7; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v7")
+const APP_VER = 8; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v8")
 const API_URL = ((window.APP_CONFIG || {}).API_URL || '').trim();   // ตั้งใน config.js (หน้าแอปบน GitHub Pages)
 const GAS = typeof google !== 'undefined' && google.script && google.script.run; // เปิดผ่านลิงก์ /exec
 const LIVE = !!(API_URL || GAS);
@@ -725,7 +732,7 @@ const DB = (() => {
 })();
 
 /* ---------- สถานะ ---------- */
-const S = { boot: null, user: store.get('user', null), trip: store.get('trip', ''), pid: store.get('pid', ''), meas: [], topic: store.get('topic', 'RL'), side: store.get('side', ''), cards: [], dashScope: 'trip', mapTopic: 'ALL', csv: null };
+const S = { boot: null, user: store.get('user', null), ptype: store.get('ptype', 'ระหว่างก่อสร้าง'), trip: store.get('trip', ''), pid: store.get('pid', ''), meas: [], topic: store.get('topic', 'RL'), side: store.get('side', ''), cards: [], dashScope: 'trip', mapTopic: 'ALL', csv: null };
 const proj = () => (S.boot && S.boot.projects || []).find(p => p.id === S.pid);
 const crits = () => S.boot && S.boot.criteria || [];
 const phase = () => (proj() && proj().rlPhase === 'ระยะประกัน') ? 'ระยะประกัน' : 'ตรวจรับ';
@@ -758,22 +765,29 @@ $('bLogout').addEventListener('click', async () => {
 });
 
 /* ---------- ทริป / โครงการ ---------- */
-function trips() { const out = []; (S.boot.projects || []).forEach(p => { const t = p.trip || 'ไม่ระบุทริป'; if (!out.includes(t)) out.push(t); }); return out; }
+/** ประเภทงานของโครงการ (API รุ่นเก่ายังไม่ส่ง type → เดาจากช่วงตรวจสีตีเส้น) */
+const PTYPES = ['ระหว่างก่อสร้าง', 'ระยะประกันผลงาน'];
+function ptypeOf(p) { return PTYPES.includes(p.type) ? p.type : p.rlPhase === 'ระยะประกัน' ? 'ระยะประกันผลงาน' : 'ระหว่างก่อสร้าง'; }
+function typeProjects() { return (S.boot.projects || []).filter(p => ptypeOf(p) === S.ptype); }
+function trips() { const out = []; typeProjects().forEach(p => { const t = p.trip || 'ไม่ระบุทริป'; if (!out.includes(t)) out.push(t); }); return out; }
 function renderPicker() {
+  if (!PTYPES.includes(S.ptype)) S.ptype = PTYPES[0];
+  document.querySelectorAll('#ptype [data-pt]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pt === S.ptype)));
   const ts = trips();
   if (!ts.includes(S.trip)) S.trip = ts[0] || '';
   $('tSel').innerHTML = ts.length ? ts.map(t => '<option>' + esc(t) + '</option>').join('') : '<option value="">ยังไม่มีทริป</option>';
   $('tSel').value = S.trip;
-  const ps = S.boot.projects.filter(p => (p.trip || 'ไม่ระบุทริป') === S.trip).sort((a, b) => (Number(a.seq) || 0) - (Number(b.seq) || 0));
+  const ps = typeProjects().filter(p => (p.trip || 'ไม่ระบุทริป') === S.trip).sort((a, b) => (Number(a.seq) || 0) - (Number(b.seq) || 0));
   if (!ps.find(p => p.id === S.pid)) S.pid = ps[0] ? ps[0].id : '';
   $('pSel').innerHTML = ps.length ? ps.map(p => '<option value="' + esc(p.id) + '">' + esc((p.seq !== '' ? p.seq + '. ' : '') + (p.hwy && p.hwy !== '-' ? 'ทล.' + p.hwy + ' ' : '') + p.name) + '</option>').join('') : '<option value="">ยังไม่มีโครงการ</option>';
-  $('pSel').value = S.pid; store.set('trip', S.trip); store.set('pid', S.pid);
+  $('pSel').value = S.pid; store.set('trip', S.trip); store.set('pid', S.pid); store.set('ptype', S.ptype);
 }
 async function editProject(p) {
-  p = p || { trip: S.trip, rlPhase: 'ตรวจรับ', surface: 'แอสฟัลต์' };
+  p = p || { trip: S.trip, type: S.ptype, rlPhase: S.ptype === 'ระยะประกันผลงาน' ? 'ระยะประกัน' : 'ตรวจรับ', surface: 'แอสฟัลต์' };
   const f = (id, label, v, extra) => '<label' + (extra && extra.includes('wide') ? ' class="wide"' : '') + '>' + label + '<input id="' + id + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '').replace('wide', '') + '></label>';
   const sel = (id, label, v, opts) => '<label>' + label + '<select id="' + id + '">' + opts.map(o => '<option' + (v === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select></label>';
-  const body = '<div class="grid">' + f('pName', 'ชื่อโครงการ *', p.name, 'wide') + f('pTrip', 'ทริป', p.trip, 'placeholder="ทริปที่ 1"') + f('pSeq', 'ลำดับ', p.seq, 'inputmode="numeric"') + f('pHwy', 'ทล.', p.hwy) +
+  const typeSel = '<label>ประเภทงาน<select id="pType">' + PTYPES.map(t => '<option value="' + t + '"' + (ptypeOf(p) === t ? ' selected' : '') + '>' + (t === 'ระหว่างก่อสร้าง' ? 'งานระหว่างก่อสร้าง' : 'งานแล้วเสร็จ (ประกัน 2 ปี)') + '</option>').join('') + '</select></label>';
+  const body = '<div class="grid">' + f('pName', 'ชื่อโครงการ *', p.name, 'wide') + typeSel + f('pTrip', 'ทริป', p.trip, 'placeholder="ทริปที่ 1"') + f('pSeq', 'ลำดับ', p.seq, 'inputmode="numeric"') + f('pHwy', 'ทล.', p.hwy) +
     f('pBur', 'สำนัก', p.bureau) + f('pCon', 'ผู้รับจ้าง', p.contractor, 'wide') + f('pKf', 'กม.เริ่มต้น', fmtKm(p.kmFrom), 'inputmode="decimal" placeholder="101+000"') + f('pKt', 'กม.สิ้นสุด', fmtKm(p.kmTo), 'inputmode="decimal"') +
     f('pLen', 'ระยะทางรวม (กม.)', p.length, 'inputmode="decimal" placeholder="ว่าง = คำนวณให้"') + f('pProv', 'จังหวัด', p.province) + f('pDist', 'เขต', p.district) + f('pReg', 'ภาค', p.region) + f('pEng', 'นายช่าง', p.engineer) +
     f('pProg', '% ผลงาน', p.progress, 'inputmode="decimal"') + '<label>วันที่อัปเดตผลงาน<input type="date" id="pProgD" value="' + esc(p.progressDate || '') + '"></label>' +
@@ -782,9 +796,9 @@ async function editProject(p) {
   const ok = await modal(p.id ? 'แก้ไขโครงการ ' + p.id : 'เพิ่มโครงการ', body, [{ label: 'ยกเลิก', value: false }, { label: 'บันทึก', value: true, primary: true, check: () => { if (!$('pName').value.trim()) { $('pName').focus(); toast('กรุณาใส่ชื่อโครงการ', true); return false; } return true; } }]);
   if (!ok) return;
   const v = id => $(id).value.trim();
-  const data = { id: p.id || '', name: v('pName'), trip: v('pTrip'), seq: v('pSeq'), hwy: v('pHwy'), bureau: v('pBur'), contractor: v('pCon'), kmFrom: v('pKf'), kmTo: v('pKt'), length: v('pLen'), province: v('pProv'), district: v('pDist'), region: v('pReg'), engineer: v('pEng'), progress: v('pProg'), progressDate: v('pProgD'), surface: v('pSurf'), rlPhase: v('pPhase'), d0: v('pD0'), note: v('pNote') };
+  const data = { id: p.id || '', name: v('pName'), trip: v('pTrip'), seq: v('pSeq'), hwy: v('pHwy'), bureau: v('pBur'), contractor: v('pCon'), kmFrom: v('pKf'), kmTo: v('pKt'), length: v('pLen'), province: v('pProv'), district: v('pDist'), region: v('pReg'), engineer: v('pEng'), progress: v('pProg'), progressDate: v('pProgD'), surface: v('pSurf'), rlPhase: v('pPhase'), d0: v('pD0'), note: v('pNote'), type: v('pType') };
   const r = await guarded(() => call('saveProject', withCode(data)));
-  S.boot.projects = r.projects; S.pid = r.id; S.trip = data.trip || 'ไม่ระบุทริป';
+  S.boot.projects = r.projects; S.pid = r.id; S.trip = data.trip || 'ไม่ระบุทริป'; S.ptype = data.type || S.ptype;
   renderPicker(); await loadProject(); toast('บันทึกโครงการแล้ว');
 }
 async function loadProject() {
@@ -1375,6 +1389,7 @@ function show(v) { view = v; document.querySelectorAll('#tabs button').forEach(b
 
 /* ---------- ผูกเหตุการณ์ ---------- */
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
+$('ptype').addEventListener('click', e => { const b = e.target.closest('[data-pt]'); if (!b || b.dataset.pt === S.ptype) return; S.ptype = b.dataset.pt; S.trip = ''; S.pid = ''; renderPicker(); loadProject().catch(() => {}); });
 $('tSel').addEventListener('change', () => { S.trip = $('tSel').value; S.pid = ''; renderPicker(); loadProject().catch(() => {}); });
 $('pSel').addEventListener('change', () => { S.pid = $('pSel').value; store.set('pid', S.pid); loadProject().catch(() => {}); });
 $('bPMore').addEventListener('click', async () => {
