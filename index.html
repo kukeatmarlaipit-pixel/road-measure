@@ -1382,6 +1382,18 @@ function renderReport() {
 let rlLib = null;
 const rlLoad = () => globalThis.RLREPORT ? Promise.resolve() : rlLib = rlLib || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'rl/report.js?v=12'; s.onload = ok; s.onerror = () => { rlLib = null; s.remove(); no(new Error('โหลดตัวสร้างรายงานไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่')); }; document.head.append(s); });
 function saveFile(name, data) { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+/** โหลดรูปของจุดวัดทีละชุดผ่าน API (getPhotos) แล้วย่อ · คืน Map: ลิงก์ → {url,w,h} */
+const rlPics = new Map();
+async function rlPhotos(pid, urls, say) {
+  const need = urls.filter(u => !rlPics.has(u)), sets = []; let done = urls.length - need.length;
+  for (let i = 0; i < need.length; i += 6) sets.push(need.slice(i, i + 6));
+  const run = async () => { for (let s; (s = sets.shift());) {
+    say('กำลังโหลดรูป ' + done + '/' + urls.length + '…'); let got = {}; try { got = (await call('getPhotos', withCode({ pid, urls: s }), true)).photos || {}; } catch (e) { /* ขึ้นว่าโหลดรูปไม่ได้ในรายงาน */ }
+    for (const u of s) { if (got[u]) try { const im = new Image(); im.src = got[u]; await im.decode(); const k = Math.min(1, 640 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); rlPics.set(u, { url: c.toDataURL('image/jpeg', .82), w: c.width, h: c.height }); } catch (e) { /* รูปเสีย */ } done++; }
+  } };
+  await Promise.all([run(), run(), run()]);
+  return rlPics;
+}
 async function rlReport() {
   const p = proj(); if (!p) return;
   const key = 'rlrep:' + p.id, old = store.get(key, {}), all = store.get('rlrep', {}), u = S.user || {};
@@ -1390,6 +1402,7 @@ async function rlReport() {
   const n = S.meas.filter(m => m.topic === 'RL').length, left = () => S.cards.filter(c => c.pid === p.id && c.status !== 'saved' && c.status !== 'empty').length, drafts = left();
   const done = modal('รายงานสรุปงานสะท้อนแสง', '<p class="hint" style="margin-top:0">' + esc(p.name) + ' · <span id="rrN">' + n + '</span> จุด · ช่องที่เว้นว่างจะเป็นเส้นจุดให้เขียนเอง</p>' + (drafts ? '<p class="hint"><b>ยังมี ' + drafts + ' จุดที่ยังไม่ได้บันทึก จะไม่อยู่ในรายงาน</b></p>' : '') +
     '<details><summary style="cursor:pointer;padding:10px 0"><b>กรอกเลขที่ ชื่อผู้ตรวจ และความเห็น</b> (ไม่บังคับ)</summary><div class="grid">' + f('no', 'เลขที่รายงาน') + f('tool', 'เครื่องมือวัด') + f('p1', 'ผู้ตรวจวัด') + f('t1', 'ตำแหน่งผู้ตรวจวัด') + f('p2', 'ผู้ตรวจสอบ') + f('t2', 'ตำแหน่งผู้ตรวจสอบ') + f('cm', 'ความเห็น', 1) + '</div></details>' +
+    (feat('rl-report-photos') ? '<label style="display:flex;align-items:center;gap:10px;margin-top:12px"><input type="checkbox" id="rrPic" checked style="width:22px;height:22px;min-height:0;margin:0">ใส่รูปถ่ายของทุกจุด</label>' : '') +
     '<div class="row" style="flex-wrap:wrap;margin-top:16px"><button type="button" class="primary" id="rrX">โหลด Excel</button><button type="button" class="primary" id="rrP">โหลด PDF</button></div><p class="hint" id="rrMsg" role="status"></p>', [{ label: 'ปิด', value: true }]);
   if (document.activeElement) document.activeElement.blur(); // ไม่ให้แป้นพิมพ์เด้งบังปุ่ม
   rlLoad().then(() => RLREPORT.preload()).catch(() => {});
@@ -1401,10 +1414,11 @@ async function rlReport() {
     try {
       await rlLoad(); let meas = S.meas, stale = false;
       try { meas = await call('getMeasurements', p.id, true); if (S.pid === p.id) { S.meas = meas; renderRecent(); } } catch (e) { stale = true; }
-      const d = RLREPORT.build({ proj: p, meas, crits: crits(), evaluate: evaluateOne, km: fmtKm, opt, today: today(), drafts: left(), stale });
+      const d = RLREPORT.build({ proj: p, meas, crits: crits(), evaluate: evaluateOne, km: fmtKm, opt, today: today(), drafts: left(), stale, usePics: !!($('rrPic') && $('rrPic').checked), pics: rlPics });
       if (!d.P.length) throw new Error('ยังไม่มีจุดวัดในโครงการนี้');
       if ($('rrN')) $('rrN').textContent = d.P.length;
-      const name = RLREPORT.name(d, ext); saveFile(name, await (ext === 'pdf' ? RLREPORT.pdf(d) : RLREPORT.excel(d))); say('สร้างแล้ว: ' + name);
+      const urls = RLREPORT.photoUrls(d); if (urls.length) { await rlPhotos(p.id, urls, say); say('กำลังสร้างไฟล์…'); }
+      const miss = urls.filter(u => !rlPics.has(u)).length, name = RLREPORT.name(d, ext); saveFile(name, await (ext === 'pdf' ? RLREPORT.pdf(d) : RLREPORT.excel(d))); say('สร้างแล้ว: ' + name + (miss ? ' · โหลดรูปไม่ได้ ' + miss + ' รูป ลองใหม่ได้' : ''));
     } catch (e) { say(errMsg(e)); } finally { dis(false); }
   };
   $('rrX').onclick = () => make('xlsx'); $('rrP').onclick = () => make('pdf');
