@@ -6,16 +6,16 @@
   const why = b => [b.bridge && `สะพาน ${b.bridge}`, b.t && `ทางแยก ${b.t}`, b.g && `ทางเบี่ยง ${b.g}`, b.x && `หลุม/เบรก ${b.x}`, b.lowQ && `คุณภาพต่ำ ${b.lowQ}`, b.tail && 'เศษท้ายไฟล์ 1'].filter(Boolean).join(', ');
   const surf = t => t.limit === 2 ? 'แอสฟัลต์ (AC)' : 'คอนกรีต (CC)';
   const SRC = { LANE_IRI: 'LANE_IRI', RWP_IRI: 'ค่าล้อขวา (RWP_IRI)', LWP_IRI: 'ค่าล้อซ้าย (LWP_IRI)' };
-  const method = (t, R) => { const u = [...new Set(R.map(x => x.r.src))]; return (u.length === 1 ? SRC[u[0]] : R.map(x => `${x.f.lane} ${SRC[x.r.src]}`).join(', ')) + (t.corr ? ` + ค่าปรับ ${t.corr}` : ' ไม่ปรับค่า'); };
+  const method = (t, R) => { const u = [...new Set(R.map(x => x.r.src))]; return (u.length === 1 ? SRC[u[0]] : R.map(x => `${x.f.lane} ${SRC[x.r.src]}`).join(', ')) + (t.corr ? ` ปรับ${t.corr < 0 ? 'ลง' : 'ขึ้น'} ${Math.abs(t.corr)}` : ' ไม่ปรับค่า'); };
   const cuts = t => [t.cut.b && 'สะพาน', t.cut.t && 'ทางแยก', t.cut.g && 'ทางเบี่ยง', t.cut.x && `รอบหลุม/เบรก ±${t.xr} ม.`].filter(Boolean);
   function notes(t, R) {
     const n = [];
     for (const right of [true, false]) { const q = R.filter(x => x.r.one && x.r.rightOk === right); if (!q.length) continue; const has = right ? 'ขวา' : 'ซ้าย', half = q[0].r.half;
-      n.push(`เลเซอร์${right ? 'ซ้าย' : 'ขวา'}ไม่มีข้อมูล (${q.map(x => x.f.lane).join(', ')}) ${half ? `ค่า LANE_IRI จากเครื่องจึงเป็นครึ่งหนึ่งของค่าล้อ${has}` + (t.corr ? '' : ' และยังไม่ได้ปรับค่า จึงยังไม่ตัดสินผล') : `ผลนี้มาจากล้อ${has}ข้างเดียว`}`); }
+      n.push(`เลเซอร์${right ? 'ซ้าย' : 'ขวา'}ไม่มีข้อมูล (${q.map(x => x.f.lane).join(', ')}) ${half ? `ค่า LANE_IRI จากเครื่องจึงเป็นครึ่งหนึ่งของค่าล้อ${has}` + (t.corr > 0 ? '' : ' และยังไม่ได้ปรับค่าขึ้น จึงยังไม่ตัดสินผล') : `ผลนี้มาจากล้อ${has}ข้างเดียว`}`); }
     R.filter(x => x.r.none).forEach(x => n.push(`${x.f.lane}: ไม่มีข้อมูลเลเซอร์ทั้งสองล้อ คำนวณ IRI ไม่ได้`));
     if (t.missing.length) n.push(`ยังไม่ได้กรอก กม. รอบล้อที่ 0 ของ ${t.missing.join(' และ ')} ค่านี้คิดจากทั้งไฟล์ ยังไม่ได้ตัดตาม กม. โครงการ และ กม. ที่แสดงเป็นระยะชั่วคราว`);
     if (t.range.length) n.push(`ยังไม่ได้กรอก${t.range.join(' และ ')}โครงการ ค่าเฉลี่ยคิดจากระยะที่วัดทั้งหมด อาจรวมถนนนอกโครงการ`);
-    if (t.corr) n.push(`ค่าปรับ ${t.corr} เหตุผล: ${t.why || 'ยังไม่ระบุ'}`);
+    if (t.corr) n.push(`ค่าปรับ ${IRI.signed(t.corr)} เหตุผล: ${t.why || 'ยังไม่ระบุ'}`);
     const L = R.find(x => x.f.lane === 'LT'), Rt = R.find(x => x.f.lane === 'RT'), g = L && Rt && !t.missing.length ? IRI.suggestZero(L.f, Rt.f, t.lt) : null;
     if (g && Math.abs(t.rt - g.zero) > 60) n.push(`กม. ของ LT กับ RT ไม่สอดคล้องกันราว ${Math.abs(t.rt - g.zero).toLocaleString('en-US')} ม. เมื่อเทียบตำแหน่งสะพาน ต้องยืนยัน กม. ก่อนใช้ผล`);
     R.forEach(x => x.r.badEvents.length && n.push(`${x.f.lane}: รหัสเข้า–ออกไม่ครบคู่ (${x.r.badEvents.join(', ')})`));
@@ -70,7 +70,7 @@
     S.columns = [{ width: 36 }, { width: 24 }, { width: 24 }];
     S.mergeCells('A1:C1'); S.mergeCells('A9:C9'); put(S, 'A1', 'รายงานผลตรวจวัดค่าความขรุขระผิวทาง (IRI)', { font: { bold: true, size: 14 }, box: false, align: left });
     S.mergeCells('A2:C2'); put(S, 'A2', 'เลขที่รายงาน ' + (t.no || '........................'), { box: false, align: left });
-    const info = [['โครงการ', t.name], ['ชนิดผิว', surf(t)], ['วิธีคิด', method(t, R)], ['กม. โครงการ', `${km(t.start)} – ${km(t.end)}${t.missing.length || t.range.length ? ' (ชั่วคราว กรอก กม. ยังไม่ครบ)' : ''}`], ['เกณฑ์ IRI (ไม่เกิน)', t.limit], ['ค่าปรับเพิ่ม', t.corr]];
+    const info = [['โครงการ', t.name], ['ชนิดผิว', surf(t)], ['วิธีคิด', method(t, R)], ['กม. โครงการ', `${km(t.start)} – ${km(t.end)}${t.missing.length || t.range.length ? ' (ชั่วคราว กรอก กม. ยังไม่ครบ)' : ''}`], ['เกณฑ์ IRI (ไม่เกิน)', t.limit], ['ค่าปรับ (+ ขึ้น / − ลง)', t.corr]];
     info.forEach(([a, v], i) => { const r = i + 3, inp = i > 3; put(S, 'A' + r, a, { font: { bold: true }, align: left }); S.mergeCells(`B${r}:C${r}`); put(S, 'B' + r, v, { align: left, fill: inp ? 'FFF2CC' : undefined, font: inp ? { color: { argb: 'FF0000FF' } } : {}, fmt: inp ? '0.00' : undefined }); });
     put(S, 'A9', 'ช่องสีเหลืองแก้ได้ ผลทั้งไฟล์คำนวณใหม่เอง', { box: false, align: left, font: { color: { argb: 'FF7F7F7F' } } });
     const L = '$B$7', C = '$B$8', bins = rows(R), last = bins.length + 1;
@@ -84,13 +84,13 @@
       R.forEach(({ r: rr }, j) => { const b = x.c[j], [n, v, p, w] = [0, 1, 2, 3].map(z => T.getCell(r, 4 + j * 4 + z).address), d = D[j];
         const cnt = `COUNTIFS(${d.k},$A${r},${d.st},"ใช้คิด")`, any = b ? '' : 'ไม่ได้วัด';
         put(T, n, { formula: cnt, result: b ? b.n : 0 }); put(T, v, { formula: `IF(${n}=0,"",ROUND(AVERAGEIFS(${d.v},${d.k},$A${r},${d.st},"ใช้คิด")+'สรุป'!${C},2))`, result: b && b.n ? +f2(b.iri) : '' }, { fmt: '0.00', font: { bold: true } });
-        put(T, p, { formula: `IF(COUNTIF(${d.k},$A${r})=0,"ไม่ได้วัด",IF(${n}=0,"ตัดทั้งช่วง",IF(${n}<5,"จุดน้อย",IF(${rr.half ? `'สรุป'!${C}=0` : 'FALSE'},"ยังไม่ตัดสิน",IF(${v}<='สรุป'!${L},"ผ่าน","ไม่ผ่าน")))))`, result: b ? (!b.n ? 'ตัดทั้งช่วง' : b.n < 5 ? 'จุดน้อย' : res(b.pass)) : any }); put(T, w, b ? why(b) : '', { align: left }); }); });
+        put(T, p, { formula: `IF(COUNTIF(${d.k},$A${r})=0,"ไม่ได้วัด",IF(${n}=0,"ตัดทั้งช่วง",IF(${n}<5,"จุดน้อย",IF(${rr.half ? `'สรุป'!${C}<=0` : 'FALSE'},"ยังไม่ตัดสิน",IF(${v}<='สรุป'!${L},"ผ่าน","ไม่ผ่าน")))))`, result: b ? (!b.n ? 'ตัดทั้งช่วง' : b.n < 5 ? 'จุดน้อย' : res(b.pass)) : any }); put(T, w, b ? why(b) : '', { align: left }); }); });
     R.forEach((_, j) => { const p = T.getColumn(6 + j * 4).letter, ref = `${p}2:${p}${last}`; const cf = (x, c, bg) => ({ type: 'cellIs', operator: 'equal', formulae: [`"${x}"`], style: { font: { color: { argb: 'FF' + c } }, fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FF' + bg } } } }); T.addConditionalFormatting({ ref, rules: [{ ...cf('ไม่ผ่าน', 'B3261E', 'FBE6E4'), priority: 1 }, { ...cf('ผ่าน', '146B3C', 'E2F3E8'), priority: 2 }] }); });
     head(S, 11, ['ผลสรุป', ...R.map(x => `${x.f.lane} (${x.f.id})`)]);
     const lines = [['IRI เฉลี่ยทั้งโครงการ', '0.00'], ['ผล', ''], ['ช่วง 100 ม. ที่ผ่าน', '0'], ['ช่วง 100 ม. ที่ไม่ผ่าน', '0'], ['จุดวัดที่ใช้คิด', '#,##0'], ['จุดวัดทั้งหมด', '#,##0'], ['ล้อซ้ายที่วัดได้ (LWP)', '0.00'], ['ล้อขวาที่วัดได้ (RWP)', '0.00'], ['วันที่วัด', ''], ['รถ / ผู้วัด', ''], ['ไฟล์ต้นทาง', '']];
     lines.forEach(([a], i) => put(S, 'A' + (12 + i), a, { font: { bold: true }, align: left }));
     R.forEach(({ f, r }, j) => { const c = 'BC'[j], d = D[j], p = T.getColumn(6 + j * 4).letter, ref = `'ราย 100 ม.'!$${p}$2:$${p}$${last}`, num = b => r.bins.filter(q => q.pass === b).length;
-      [{ formula: `IFERROR(ROUND(AVERAGEIFS(${d.v},${d.st},"ใช้คิด")+${C},2),"")`, result: r.avg === null ? '' : +f2(r.avg) }, { formula: `IF(${c}12="","",IF(${r.half ? `${C}=0` : 'FALSE'},"ยังไม่ตัดสิน",IF(${c}12<=${L},"ผ่าน","ไม่ผ่าน")))`, result: r.avg === null ? '' : res(r.pass) }, { formula: `COUNTIF(${ref},"ผ่าน")`, result: num(true) }, { formula: `COUNTIF(${ref},"ไม่ผ่าน")`, result: num(false) }, { formula: `COUNTIF(${d.st},"ใช้คิด")`, result: r.cnt.used }, r.cnt.total, ...[['lw', r.lwp], ['rw', r.rwp]].map(([q, v]) => v === null ? 'ไม่มีข้อมูล' : { formula: `IFERROR(ROUND(AVERAGEIFS(${d[q]},${d.st},"ใช้คิด"),2),"")`, result: +f2(v) }), f.date, `${f.vehicle} / ${f.operator}`, f.file]
+      [{ formula: `IFERROR(ROUND(AVERAGEIFS(${d.v},${d.st},"ใช้คิด")+${C},2),"")`, result: r.avg === null ? '' : +f2(r.avg) }, { formula: `IF(${c}12="","",IF(${r.half ? `${C}<=0` : 'FALSE'},"ยังไม่ตัดสิน",IF(${c}12<=${L},"ผ่าน","ไม่ผ่าน")))`, result: r.avg === null ? '' : res(r.pass) }, { formula: `COUNTIF(${ref},"ผ่าน")`, result: num(true) }, { formula: `COUNTIF(${ref},"ไม่ผ่าน")`, result: num(false) }, { formula: `COUNTIF(${d.st},"ใช้คิด")`, result: r.cnt.used }, r.cnt.total, ...[['lw', r.lwp], ['rw', r.rwp]].map(([q, v]) => v === null ? 'ไม่มีข้อมูล' : { formula: `IFERROR(ROUND(AVERAGEIFS(${d[q]},${d.st},"ใช้คิด"),2),"")`, result: +f2(v) }), f.date, `${f.vehicle} / ${f.operator}`, f.file]
         .forEach((v, i) => put(S, c + (12 + i), v, { fmt: lines[i][1] || undefined, font: i < 2 ? { bold: true, size: 12 } : {} })); });
     let r = 24; put(S, 'A' + r, 'หมายเหตุ', { font: { bold: true }, box: false, align: left }); notes(t, R).forEach(n => { r++; S.mergeCells(`A${r}:C${r}`); put(S, 'A' + r, '• ' + n, { box: false, align: left }); S.getRow(r).height = 28; });
     r += 2; signs(t).forEach(([a, n, p], j) => { const c = j ? 'B' : 'A'; if (j) [0, 1, 2].forEach(k => S.mergeCells(`B${r + k}:C${r + k}`)); [`ลงชื่อ ........................ ${a}`, `(${n || '                                        '})`, `ตำแหน่ง ${p || '........................'}`].forEach((v, k) => put(S, c + (r + k), v, { box: false })); }); S.getRow(r).height = 30; r += 3;

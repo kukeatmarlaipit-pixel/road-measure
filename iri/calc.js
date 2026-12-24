@@ -39,7 +39,7 @@
     const leftOk = f.rows.some(r => r[6] >= 0 && r[5] > 0), rightOk = f.rows.some(r => r[3] >= 0 && r[2] > 0);
     // แหล่งค่า: wheel = เฉพาะล้อที่ติดเลเซอร์ (ติดครบสองล้อใช้ค่าเฉลี่ย LANE_IRI)
     const one = leftOk !== rightOk, none = !leftOk && !rightOk, src = set.mode === 'wheel' && one ? (rightOk ? 'RWP_IRI' : 'LWP_IRI') : 'LANE_IRI', half = one && src === 'LANE_IRI';
-    const hold = none || (half && !corr); // LANE_IRI ถูกหารครึ่งและยังไม่ปรับ จึงยังไม่ตัดสินผล
+    const hold = none || (half && !(corr > 0)); // LANE_IRI ถูกหารครึ่งและยังไม่ปรับ จึงยังไม่ตัดสินผล
     const col = { LANE_IRI: 1, RWP_IRI: 2, LWP_IRI: 5 }[src], qual = r => leftOk && rightOk ? Math.min(r[3], r[6]) : leftOk ? r[6] : r[3];
     const cnt = { total: n, used: 0, lowQ: 0, bridge: 0, t: 0, g: 0, x: 0, out: 0, tail: 0 }, bins = new Map(), pts = []; let sum = 0, sumR = 0, sumL = 0;
     f.rows.forEach((r, i) => {
@@ -73,7 +73,8 @@
   }
   // คำอธิบายสี: ชนิดที่มีในช่วงที่แสดง และถูกตัดจากค่าเฉลี่ยหรือไม่
   const legend = (R, t) => KINDS.map(q => ({ ...q, here: R.some(({ r }) => r.zones.concat(r.marks).some(z => z.k === q.k)), use: q.band ? (t.cut[q.k] ? 'ตัดออกจากค่าเฉลี่ย' : 'ยังนำมาคิด') : q.k === 'x' ? (t.cut.x ? `ตัดออก ±${t.xr} ม.` : 'ยังนำมาคิด') : '' }));
+  const signed = v => (v < 0 ? '−' : '+') + Math.abs(v); // แสดงค่าปรับพร้อมเครื่องหมาย
   const km = m => { const s = Math.round(m), a = Math.abs(s); return (s < 0 ? '-' : '') + Math.floor(a / 1000) + '+' + String(a % 1000).padStart(3, '0'); };
   const parseKm = t => { const s = String(t).trim().replace(/,/g, ''), m = s.match(/^(-?)(\d+)\+(\d{1,3}(?:\.\d+)?)$/); return m ? (m[1] ? -1 : 1) * (+m[2] * 1000 + +m[3]) : s !== '' && isFinite(s) ? +s : NaN; };
-  root.IRI = { fromDb, zones, calc, suggestZero, effective, KINDS, legend, km, parseKm };
+  root.IRI = { fromDb, zones, calc, suggestZero, effective, KINDS, legend, signed, km, parseKm };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
