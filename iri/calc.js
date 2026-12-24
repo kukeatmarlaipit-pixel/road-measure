@@ -69,7 +69,7 @@
     const last = f => f.rows[f.rows.length - 1][0], g = l => files.find(f => f.lane === l), L = g('LT'), R = g('RT');
     const lt = t.lt ?? 0, rt = t.rt ?? (R ? Math.round(R.length) : 0), missing = [L && t.lt === null && 'LT', R && t.rt === null && 'RT'].filter(Boolean);
     const lo = Math.min(...files.map(f => f.lane === 'RT' ? rt - last(f) : lt)), hi = Math.max(...files.map(f => f.lane === 'RT' ? rt : lt + last(f)));
-    return { ...t, lt, rt, start: t.start ?? Math.floor(lo / 100) * 100, end: t.end ?? Math.ceil(hi), missing, range: [t.start === null && 'กม. เริ่ม', t.end === null && 'กม. สิ้นสุด'].filter(Boolean) };
+    return { ...t, lt, rt, start: (missing.length ? null : t.start) ?? Math.floor(lo / 100) * 100, end: (missing.length ? null : t.end) ?? Math.ceil(hi), missing, range: [t.start === null && 'กม. เริ่ม', t.end === null && 'กม. สิ้นสุด'].filter(Boolean) };
   }
   // คำอธิบายสี: ชนิดที่มีในช่วงที่แสดง และถูกตัดจากค่าเฉลี่ยหรือไม่
   const legend = (R, t) => KINDS.map(q => ({ ...q, here: R.some(({ r }) => r.zones.concat(r.marks).some(z => z.k === q.k)), use: q.band ? (t.cut[q.k] ? 'ตัดออกจากค่าเฉลี่ย' : 'ยังนำมาคิด') : q.k === 'x' ? (t.cut.x ? `ตัดออก ±${t.xr} ม.` : 'ยังนำมาคิด') : '' }));

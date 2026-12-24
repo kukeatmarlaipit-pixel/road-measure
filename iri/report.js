@@ -13,7 +13,7 @@
     for (const right of [true, false]) { const q = R.filter(x => x.r.one && x.r.rightOk === right); if (!q.length) continue; const has = right ? 'ขวา' : 'ซ้าย', half = q[0].r.half;
       n.push(`เลเซอร์${right ? 'ซ้าย' : 'ขวา'}ไม่มีข้อมูล (${q.map(x => x.f.lane).join(', ')}) ${half ? `ค่า LANE_IRI จากเครื่องจึงเป็นครึ่งหนึ่งของค่าล้อ${has}` + (t.corr ? '' : ' และยังไม่ได้ปรับค่า จึงยังไม่ตัดสินผล') : `ผลนี้มาจากล้อ${has}ข้างเดียว`}`); }
     R.filter(x => x.r.none).forEach(x => n.push(`${x.f.lane}: ไม่มีข้อมูลเลเซอร์ทั้งสองล้อ คำนวณ IRI ไม่ได้`));
-    if (t.missing.length) n.push(`ยังไม่ได้กรอก กม. รอบล้อที่ 0 ของ ${t.missing.join(' และ ')} กม. ที่แสดงเป็นระยะชั่วคราวจากไฟล์`);
+    if (t.missing.length) n.push(`ยังไม่ได้กรอก กม. รอบล้อที่ 0 ของ ${t.missing.join(' และ ')} ค่านี้คิดจากทั้งไฟล์ ยังไม่ได้ตัดตาม กม. โครงการ และ กม. ที่แสดงเป็นระยะชั่วคราว`);
     if (t.range.length) n.push(`ยังไม่ได้กรอก${t.range.join(' และ ')}โครงการ ค่าเฉลี่ยคิดจากระยะที่วัดทั้งหมด อาจรวมถนนนอกโครงการ`);
     if (t.corr) n.push(`ค่าปรับ ${t.corr} เหตุผล: ${t.why || 'ยังไม่ระบุ'}`);
     const L = R.find(x => x.f.lane === 'LT'), Rt = R.find(x => x.f.lane === 'RT'), g = L && Rt && !t.missing.length ? IRI.suggestZero(L.f, Rt.f, t.lt) : null;

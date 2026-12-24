@@ -18,7 +18,7 @@ button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(-
 :focus-visible{outline:3px solid var(--yel);outline-offset:1px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
 .hint{font-size:14px;color:var(--mut);margin:6px 0 0}
-.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button[aria-pressed=true]{background:var(--asph);color:#fff;border-color:var(--asph)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button[aria-pressed=true]{background:var(--asph);color:#fff;border-color:var(--asph);box-shadow:inset 0 -4px 0 var(--yel)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -51,18 +51,15 @@ header h1{font-size:clamp(23px,5vw,32px)}header p{margin:2px 0 0;font-size:14px;
 .lane .big{font-size:52px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.lane .big small{font-size:16px;font-weight:500;color:var(--mut)}
 .lane dl{display:grid;grid-template-columns:1fr auto;gap:3px 12px;margin:10px 0 0;font-size:15px}.lane dt{color:var(--mut)}.lane dd{margin:0;text-align:end;font-variant-numeric:tabular-nums}
 .dl{background:var(--yel);color:#1b1c1d;border-color:var(--yel);font-weight:700}.dl:disabled{opacity:.55}
+.calc{margin:0 0 18px}.calc button{width:100%;min-height:56px;font-size:19px}.calc p{text-align:center;min-height:1.55em}#kmHint{min-height:3.1em}#res{scroll-margin-top:70px}
 .savebar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:14px 0 0}.savebar p{margin:0;flex:1 1 220px}#dup{margin:12px 0 0}
 .chip{display:inline-block;padding:1px 10px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap}.chip.pass{background:var(--passBg);color:var(--pass)}.chip.fail{background:var(--failBg);color:var(--fail)}.chip.oth{background:var(--br);color:var(--ink)}
 </style>
 <div id="slotMsg"></div>
-<div id="res">
-<div class="th"><h2 id="pname"></h2><div class="seg"><button class="dl" id="dlX">โหลด Excel</button><button class="dl" id="dlP">โหลด PDF</button></div></div>
-<p class="hint" id="dlMsg" role="status" hidden></p>
-<div class="sum" id="sum"></div>
-<div id="warn"></div>
+<div id="inp">
 <style>
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:12px;margin-top:12px}.grid label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}.grid input,.grid select{color:var(--ink)}.wide{grid-column:1/-1}
-.scroll{overflow-x:auto}.scroll td,.scroll th{white-space:nowrap;font-size:14px}h3{font-size:16px;margin:16px 0 6px}h3 .hint{font-weight:400}#ready ul{margin:0;padding-left:20px}@media(max-width:480px){.why{grid-column:1/-1!important}}
+.scroll{overflow-x:auto}.scroll td,.scroll th{white-space:nowrap;font-size:14px}h3{font-size:16px;margin:16px 0 6px}h3 .hint{font-weight:400}#ready ul{margin:0;padding-left:20px}@media(max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.why{grid-column:1/-1!important}}
 details summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}.chk{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:12px}.chk label{display:flex;gap:8px;align-items:center;min-height:44px}.chk input{width:22px;min-height:22px;accent-color:var(--asph)}
 </style>
 <section class="card"><h2>กม. ของโครงการ</h2>
@@ -78,6 +75,13 @@ details summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}.c
 <label>คุณภาพขั้นต่ำ<input id="fMinQ" inputmode="numeric"></label><label>เลขที่รายงาน<input id="fNo"></label></div>
 <div class="grid"><label>ผู้ตรวจวัด<input id="fP1"></label><label>ตำแหน่งผู้ตรวจวัด<input id="fT1"></label><label>ผู้ตรวจสอบ<input id="fP2"></label><label>ตำแหน่งผู้ตรวจสอบ<input id="fT2"></label></div>
 <div class="chk"><label><input type="checkbox" id="cB">ตัดจุดบนสะพาน</label><label><input type="checkbox" id="cT">ตัดจุดในทางแยก</label><label><input type="checkbox" id="cG">ตัดจุดในทางเบี่ยง</label><label><input type="checkbox" id="cX">ตัดรอบหลุม/เบรก</label></div><div class="grid" style="margin-top:4px"><label>ระยะตัดก่อนและหลังหลุม/เบรก (ม.)<input id="fXr" inputmode="numeric"></label></div></details></section>
+<div class="calc"><button id="calc" class="dl">คำนวณค่า IRI</button><p class="hint" id="calcMsg" role="status"></p></div>
+</div>
+<div id="res">
+<div class="th"><h2 id="pname"></h2><div class="seg"><button class="dl" id="dlX">โหลด Excel</button><button class="dl" id="dlP">โหลด PDF</button></div></div>
+<p class="hint" id="dlMsg" role="status" hidden></p>
+<div class="sum" id="sum"></div>
+<div id="warn"></div>
 <style>
 .th{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:10px}.th h2{margin:0}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:middle}
@@ -106,7 +110,7 @@ svg{display:block;width:100%;height:210px}svg text{font-size:13px;fill:var(--mut
 {
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), f2 = v => v === null ? '–' : (Math.round(v * 100 + 1e-7) / 100).toFixed(2), nf = v => v.toLocaleString('en-US'), km = IRI.km;
 const base = { name: '', start: null, end: null, lt: null, rt: null, mode: 'lane', corr: 0, why: '', limit: 2.5, minQ: 90, no: '', p1: '', t1: '', p2: '', t2: '', xr: 10, cut: { b: true, t: true, g: true, x: true } };
-let S = { files: [], set: { ...base }, filter: 'all', open: false }, P = null, user = null, saved = null;
+let S = { files: [], set: { ...base }, filter: 'all', done: false }, P = null, user = null, saved = null;
 const save = () => {};
 const eff = () => IRI.effective(S.files, S.set);
 const run = () => { const t = eff(); return S.files.map(f => ({ f, r: IRI.calc(f, { ...t, zero: f.lane === 'RT' ? t.rt : t.lt }) })); };
@@ -126,32 +130,36 @@ function form() {
 }
 function chip(p) { return p === null ? '<span class="chip oth">ไม่มีค่า</span>' : p ? '<span class="chip pass">ผ่าน</span>' : '<span class="chip fail">ไม่ผ่าน</span>'; }
 function draw() {
-  slots(); $('dup').hidden = true; $('res').hidden = !S.files.length; if (!S.files.length) { save(); return; }
+  slots(); $('dup').hidden = true; $('inp').hidden = !S.files.length; $('res').hidden = !S.files.length || !S.done; if (!S.files.length) return;
   const t = eff(), R = run(), nm = { LANE_IRI: 'LANE_IRI', RWP_IRI: 'ล้อขวา', LWP_IRI: 'ล้อซ้าย' };
-  $('pname').textContent = t.name || 'ผลการคำนวณ';
   document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === t.mode));
   document.querySelectorAll('#filt button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === S.filter));
   $('modeHint').textContent = R.map(x => `${x.f.lane}: เลเซอร์${x.r.lasers} ใช้ค่า ${nm[x.r.src]}`).join(' · ') + (t.corr ? ` · บวกค่าปรับ ${t.corr}` : ' · ไม่ปรับค่า');
+  $('calcMsg').textContent = S.done ? 'คำนวณแล้ว ผลอยู่ด้านล่าง' : S.was ? 'ไฟล์หรือค่าที่ตั้งเปลี่ยนแล้ว กดเพื่อคำนวณใหม่' : 'ตรวจ กม. ค่าปรับ และชนิดผิวก่อนกด';
+  const L = S.files.find(f => f.lane === 'LT'), Rt = S.files.find(f => f.lane === 'RT'), g = L && Rt && S.set.lt !== null ? IRI.suggestZero(L, Rt, S.set.lt) : null, dz0 = g ? t.rt - g.zero : 0;
+  $('kmHint').textContent = g && S.set.rt === null ? `เทียบจากสะพาน RT รอบล้อที่ 0 น่าจะอยู่ราว ${km(g.zero)} (ค่าประมาณ ให้ยืนยันกับผู้ตรวจวัด)` : 'กรอกเป็น 12+345 หรือ 12345 ก็ได้';
+  if (!S.done) return;
+  $('pname').textContent = t.name || 'ผลการคำนวณ';
   $('sum').innerHTML = R.map(({ f, r }) => { const v = r.bins.filter(b => b.pass !== null), ok = v.filter(b => b.pass).length;
-    return `<div class="lane"><div class="t"><b>${f.lane} <span class="hint">${esc(f.id)}</span></b>${r.hold ? '<span class="chip oth">ยังไม่ตัดสิน</span>' : chip(r.pass)}</div><div class="big">${f2(r.avg)} <small>เกณฑ์ ≤ ${t.limit.toFixed(1)}</small></div><dl><dt>ช่วง 100 ม. ที่ผ่าน</dt><dd>${r.hold ? 'ยังไม่ตัดสิน' : `${ok} จาก ${v.length}`}</dd>${t.corr ? `<dt>ก่อนบวกค่าปรับ ${t.corr}</dt><dd>${f2(r.raw)}</dd>` : ''}<dt>ล้อซ้าย / ล้อขวาที่วัดได้</dt><dd>${r.leftOk ? f2(r.lwp) : 'ไม่มี'} / ${r.rightOk ? f2(r.rwp) : 'ไม่มี'}</dd><dt>จุดที่ใช้คิด</dt><dd>${nf(r.cnt.used)} จาก ${nf(r.cnt.total)}</dd></dl></div>`; }).join('') || '<p class="hint">ยังไม่มีไฟล์</p>';
+    return `<div class="lane"><div class="t"><b>${f.lane} <span class="hint">${esc(f.id)}</span></b>${r.hold && r.avg !== null ? '<span class="chip oth">ยังไม่ตัดสิน</span>' : chip(r.pass)}</div><div class="big">${f2(r.avg)} <small>เกณฑ์ ≤ ${t.limit.toFixed(1)}</small></div><dl><dt>ช่วง 100 ม. ที่ผ่าน</dt><dd>${r.hold ? 'ยังไม่ตัดสิน' : `${ok} จาก ${v.length}`}</dd>${t.corr ? `<dt>ก่อนบวกค่าปรับ ${t.corr}</dt><dd>${f2(r.raw)}</dd>` : ''}<dt>ล้อซ้าย / ล้อขวาที่วัดได้</dt><dd>${r.leftOk ? f2(r.lwp) : 'ไม่มี'} / ${r.rightOk ? f2(r.rwp) : 'ไม่มี'}</dd><dt>จุดที่ใช้คิด</dt><dd>${nf(r.cnt.used)} จาก ${nf(r.cnt.total)}</dd></dl></div>`; }).join('') || '<p class="hint">ยังไม่มีไฟล์</p>';
   const w = [];
+  R.filter(x => !x.r.cnt.used && !x.r.none).forEach(({ f, r }) => { const z = f.lane === 'RT' ? t.rt : t.lt, e = f.lane === 'RT' ? z - f.length : z + f.length;
+    w.push(`<div class="msg err"><span><b>${f.lane}: ไม่มีค่า IRI</b> ${r.cnt.out === r.cnt.total ? `ไฟล์นี้วัดช่วง กม. ${km(Math.min(z, e))} – ${km(Math.max(z, e))} แต่ตั้งระยะโครงการไว้ ${km(t.start)} – ${km(t.end)} จึงไม่มีจุดอยู่ในโครงการ ตรวจ กม. และตรวจว่าเลือกโครงการตรงกับไฟล์` : 'จุดวัดในระยะโครงการถูกตัดออกทั้งหมด'}</span></div>`); });
   const same = {}; R.filter(x => x.r.one).forEach(x => (same[x.r.rightOk + '|' + x.r.hold + '|' + x.r.half] ??= []).push(x));
   Object.values(same).forEach(q => { const r = q[0].r, f = { lane: q.map(x => x.f.lane).join(' และ ') }, has = r.rightOk ? 'ขวา' : 'ซ้าย', no = r.rightOk ? 'ซ้าย' : 'ขวา';
     w.push(r.hold ? `<div class="msg err"><span><b>${f.lane}: ยังตัดสินผ่าน/ไม่ผ่านไม่ได้</b> เลเซอร์${no}ไม่มีข้อมูล LANE_IRI จึงเป็นครึ่งหนึ่งของค่าล้อ${has} ให้ใส่ค่าปรับหรือใช้เฉพาะล้อที่ติดเลเซอร์</span><button data-wheel style="color:var(--ink)">ใช้ค่าล้อ${has}</button></div>` : `<div class="msg"><span><b>${f.lane}: เลเซอร์${no}ไม่มีข้อมูล</b> ${r.half ? `LANE_IRI ก่อนปรับเป็นครึ่งหนึ่งของค่าล้อ${has}` : `ผลนี้มาจากล้อ${has}ข้างเดียว`}</span></div>`); });
-  if (t.missing.length) w.push(`<div class="msg"><span><b>ยังไม่ได้กรอก กม. รอบล้อที่ 0 ของ ${t.missing.join(' และ ')}</b> กม. ที่แสดงเป็นระยะชั่วคราวจากไฟล์</span></div>`);
+  if (t.missing.length) w.push(`<div class="msg"><span><b>ยังไม่ได้กรอก กม. รอบล้อที่ 0 ของ ${t.missing.join(' และ ')}</b> ค่านี้จึงคิดจากทั้งไฟล์ ยังไม่ได้ตัดตาม กม. โครงการ และ กม. ที่แสดงเป็นระยะชั่วคราว</span></div>`);
   if (t.range.length) w.push(`<div class="msg"><span><b>ยังไม่ได้กรอก${t.range.join(' และ ')}โครงการ</b> ค่าเฉลี่ยจึงคิดจากระยะที่วัดทั้งหมด อาจรวมถนนนอกโครงการ</span></div>`);
   R.filter(x => x.r.none).forEach(x => w.push(`<div class="msg err"><span><b>${x.f.lane}: ไม่มีข้อมูลเลเซอร์ทั้งสองล้อ</b> คำนวณ IRI ไม่ได้</span></div>`));
   R.filter(x => x.r.badEvents.length).forEach(x => w.push(`<div class="msg"><span>${x.f.lane}: รหัสเข้า–ออกไม่ครบคู่ (${x.r.badEvents.join(', ')}) ช่วงที่ไม่ครบคู่ไม่ได้ถูกตัด</span></div>`));
-  const L = S.files.find(f => f.lane === 'LT'), Rt = S.files.find(f => f.lane === 'RT'), g = L && Rt && S.set.lt !== null ? IRI.suggestZero(L, Rt, S.set.lt) : null, dz0 = g ? t.rt - g.zero : 0;
   if (g && S.set.rt !== null && Math.abs(dz0) > 60) w.push(`<div class="msg"><span><b>กม. ของ LT กับ RT ไม่สอดคล้องกันราว ${nf(Math.abs(dz0))} ม.</b> ดูจากสะพาน ${g.bridges} แห่งที่ควรอยู่ตำแหน่งเดียวกัน ยังบอกไม่ได้ว่าฝั่งไหนผิด ให้ยืนยันกับผู้ตรวจวัด</span></div>`);
-  $('kmHint').textContent = g && S.set.rt === null ? `เทียบจากสะพาน RT รอบล้อที่ 0 น่าจะอยู่ราว ${km(g.zero)} (ค่าประมาณ ให้ยืนยันกับผู้ตรวจวัด)` : 'กรอกเป็น 12+345 หรือ 12345 ก็ได้';
   if (t.corr && !t.why.trim()) w.push('<div class="msg"><span>ใส่ค่าปรับแล้วแต่ยังไม่ระบุเหตุผล</span></div>');
   $('warn').innerHTML = w.join(''); $('warn').querySelectorAll('[data-wheel]').forEach(b => b.onclick = () => { S.set.mode = 'wheel'; draw(); });
   sheet(t, R);
   table(R); charts(R); filesBox(R); save();
 }
 function sheet(t, R) {
-  const miss = [t.missing.length && `กม. รอบล้อที่ 0 ของ ${t.missing.join(' และ ')}`, t.range.length && `${t.range.join(' และ ')}โครงการ`, t.corr && !t.why.trim() && 'เหตุผลของค่าปรับ', !t.name.trim() && 'ชื่อโครงการ'].filter(Boolean);
+  const nil = R.filter(x => x.r.avg === null).map(x => x.f.lane), miss = [nil.length && `ยังไม่มีค่า IRI ของ ${nil.join(' และ ')}`, t.missing.length && `กม. รอบล้อที่ 0 ของ ${t.missing.join(' และ ')}`, t.range.length && `${t.range.join(' และ ')}โครงการ`, t.corr && !t.why.trim() && 'เหตุผลของค่าปรับ', !t.name.trim() && 'ชื่อโครงการ'].filter(Boolean);
   $('bSave').disabled = !!miss.length || !P || busy; if (!busy) $('saveMsg').textContent = !P ? 'เปิดหน้านี้จากแอปตรวจวัดงานถนน และเลือกโครงการก่อน จึงจะบันทึกได้' : '';
   $('ready').innerHTML = miss.length ? `<div class="msg"><span><b>ต้องกรอกก่อนบันทึก</b><ul>${miss.map(m => `<li>${m}</li>`).join('')}</ul></span></div>` : '<span class="chip pass">ข้อมูลครบ พร้อมบันทึก</span>';
   const one = REPORT.summaryRows(t, R), bin = REPORT.binRows(t, R), tb = (h, r) => `<thead><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${r.map(q => `<tr>${q.map(x => `<td>${esc(x ?? '')}</td>`).join('')}</tr>`).join('')}</tbody>`;
@@ -168,8 +176,10 @@ function slots() {
   if (L && R && jobOf(L) !== jobOf(R)) m.push(`<div class="msg"><span><b>รหัสการวัดสองไฟล์ไม่เข้าคู่กัน</b> (${esc(L.id)} กับ ${esc(R.id)}) ตรวจว่าเป็นโครงการและรอบวัดเดียวกัน</span></div>`);
   $('slotMsg').innerHTML = m.join('');
 }
+const stale = () => { S.done = false; };
+$('calc').onclick = () => { S.done = S.was = true; draw(); setTimeout(() => $('res').scrollIntoView({ block: 'start', behavior: 'smooth' }), 350); }; // รอให้แอปขยายกรอบตามความสูงใหม่ก่อนเลื่อน
 function autoKm() { if (!P && (S.autoName || !S.set.name)) S.set.name = S.files.map(f => f.id).join(' / '); }
-$('slotMsg').onclick = e => { if ('swap' in e.target.dataset) { S.files.forEach(f => f.lane = f.lane === 'LT' ? 'RT' : 'LT'); S.files.sort((a, b) => a.lane.localeCompare(b.lane)); autoKm(); form(); draw(); } };
+$('slotMsg').onclick = e => { if ('swap' in e.target.dataset) { S.files.forEach(f => f.lane = f.lane === 'LT' ? 'RT' : 'LT'); S.files.sort((a, b) => a.lane.localeCompare(b.lane)); stale(); autoKm(); form(); draw(); } };
 const why = b => [b.bridge && `สะพาน ${b.bridge} จุด`, b.t && `ทางแยก ${b.t} จุด`, b.g && `ทางเบี่ยง ${b.g} จุด`, b.x && `หลุม/เบรก ${b.x} จุด`, b.lowQ && `คุณภาพต่ำ ${b.lowQ} จุด`, b.tail && 'เศษท้ายไฟล์'].filter(Boolean).join(', ');
 function rowsOf(R) {
   const m = new Map(); R.forEach(({ r }, i) => r.bins.forEach(b => { if (!m.has(b.k)) m.set(b.k, { from: b.from, to: b.to, c: [] }); m.get(b.k).c[i] = b; }));
@@ -199,10 +209,10 @@ function charts(R) {
 function filesBox(R) {
   $('files').innerHTML = R.map(({ f, r }, i) => { const c = r.cnt; return `<div style="padding:10px 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center"><div style="flex:1 1 280px"><b>${esc(f.file)}</b><small style="display:block;font-size:14px;color:var(--mut)">วัด ${esc(f.date)} · รถ ${esc(f.vehicle)} · ผู้วัด ${esc(f.operator)} · ${nf(f.length)} ม. · ${nf(c.total)} จุด</small><small style="display:block;font-size:14px">ตัดออก: สะพาน ${c.bridge}, ทางแยก ${c.t}, ทางเบี่ยง ${c.g}, หลุม/เบรก ${c.x}, คุณภาพต่ำ ${c.lowQ}, เศษท้ายไฟล์ ${c.tail}, นอกโครงการ ${c.out}</small></div><button data-x="${i}">นำออก</button></div>`; }).join('');
 }
-$('files').addEventListener('click', e => { if (e.target.dataset.x) { S.files.splice(+e.target.dataset.x, 1); autoKm(); form(); draw(); } });
-for (const i in fields) $(i).addEventListener('change', e => { const [k, ty] = fields[i], v = ty === 2 ? (e.target.value.trim() ? IRI.parseKm(e.target.value) : null) : ty ? parseFloat(e.target.value) : e.target.value; if (!ty || v === null || isFinite(v)) { S.set[k] = v; S.touched = true; if (k === 'name') S.autoName = false; } form(); draw(); });
-[['cB', 'b'], ['cT', 't'], ['cG', 'g'], ['cX', 'x']].forEach(([i, k]) => $(i).addEventListener('change', e => { S.set.cut[k] = e.target.checked; S.touched = true; draw(); }));
-$('mode').onclick = e => { if (e.target.dataset.m) { S.touched = true; S.set.mode = e.target.dataset.m; draw(); } };
+$('files').addEventListener('click', e => { if (e.target.dataset.x) { S.files.splice(+e.target.dataset.x, 1); stale(); autoKm(); form(); draw(); } });
+for (const i in fields) $(i).addEventListener('change', e => { const [k, ty] = fields[i], v = ty === 2 ? (e.target.value.trim() ? IRI.parseKm(e.target.value) : null) : ty ? parseFloat(e.target.value) : e.target.value; if (!ty || v === null || isFinite(v)) { S.set[k] = v; S.touched = true; if (!['name', 'why', 'no', 'p1', 't1', 'p2', 't2'].includes(k)) stale(); if (k === 'name') S.autoName = false; } form(); draw(); });
+[['cB', 'b'], ['cT', 't'], ['cG', 'g'], ['cX', 'x']].forEach(([i, k]) => $(i).addEventListener('change', e => { S.set.cut[k] = e.target.checked; S.touched = true; stale(); draw(); }));
+$('mode').onclick = e => { if (e.target.dataset.m) { S.touched = true; stale(); S.set.mode = e.target.dataset.m; draw(); } };
 $('filt').onclick = e => { if (e.target.dataset.f) { S.filter = e.target.dataset.f; draw(); } };
 $('copy').onclick = async () => { const R = run(), o = S.filter; S.filter = 'all'; const rows = rowsOf(R); S.filter = o;
   const tx = [['จาก กม.', 'ถึง กม.', ...R.flatMap(x => [x.f.lane + ' IRI', x.f.lane + ' ผล', x.f.lane + ' หมายเหตุ'])], ...rows.map(x => [km(x.from), km(x.to), ...R.flatMap((_, i) => { const b = x.c[i]; return b ? [b.n ? f2(b.iri) : '', b.n ? (b.n < 5 ? 'จุดน้อย ไม่ตัดสิน' : b.pass === null ? 'ยังไม่ตัดสิน' : b.pass ? 'ผ่าน' : 'ไม่ผ่าน') : 'ตัดทั้งช่วง', why(b)] : ['', 'ไม่ได้วัด', '']; })]), ['เฉลี่ยทั้งโครงการ', '', ...R.flatMap(x => [f2(x.r.avg), x.r.pass === null ? 'ยังไม่ตัดสิน' : x.r.pass ? 'ผ่าน' : 'ไม่ผ่าน', ''])]].map(r => r.join('\t')).join('\n');
@@ -216,7 +226,7 @@ async function load(list, slot) {
   else { const o = slot === 'LT' ? 'RT' : 'LT', i = ok.findIndex(f => laneOf(f) === slot), j = ok.findIndex(f => laneOf(f) === o), k = i >= 0 ? i : j >= 0 ? 1 - j : 0; ok[k].lane = slot; ok[1 - k].lane = o; }
   if (ok.length === 2 || !S.files.length) { S.files = []; S.autoName = !S.touched; if (!S.touched) S.set = fresh(); }
   S.files = [...S.files.filter(f => !ok.some(n => n.lane === f.lane)), ...ok].sort((a, b) => a.lane.localeCompare(b.lane));
-  S.filter = 'all'; autoKm(); form(); draw();
+  S.filter = 'all'; stale(); autoKm(); form(); draw();
 }
 document.querySelectorAll('.drop').forEach(d => { const l = d.dataset.l; $('mdb' + l).onchange = e => { load([...e.target.files], l); e.target.value = ''; };
   ['dragover', 'dragenter'].forEach(n => d.addEventListener(n, e => { e.preventDefault(); d.classList.add('on'); })); ['dragleave', 'drop'].forEach(n => d.addEventListener(n, e => { e.preventDefault(); d.classList.remove('on'); })); d.addEventListener('drop', e => load([...e.dataTransfer.files], l)); });
@@ -231,7 +241,7 @@ async function download(kind) {
   bt.forEach(b => b.disabled = false);
 }
 $('dlX').onclick = () => download('excel'); $('dlP').onclick = () => download('pdf'); setTimeout(REPORT.preload, 1500);
-let lastW = 0; const ro = new ResizeObserver(() => { const w = $('charts').clientWidth; if (w !== lastW && S.files.length) { lastW = w; charts(run()); } }); ro.observe($('charts'));
+let lastW = 0; const ro = new ResizeObserver(() => { const w = $('charts').clientWidth; if (w && w !== lastW && S.files.length && S.done) { lastW = w; charts(run()); } }); ro.observe($('charts'));
 /* ---------- เชื่อมกับแอป (หน้านอกส่งโครงการ/ผู้ใช้เข้ามา และเรียก API ให้) ---------- */
 const host = window.parent !== window ? window.parent : null, wait = {}; let seq = 0, busy = false;
 const post = (m, t) => host && host.postMessage({ iri: m, ...t }, '*');
@@ -245,13 +255,13 @@ addEventListener('message', async e => {
 async function loadOld(apply) {
   $('old').hidden = true; if (apply) $('kept').textContent = ''; if (!P) return; const pid = P.id; let r; try { r = await api('getIri', pid); } catch (e) { if (P && P.id === pid) $('kept').textContent = 'โหลดค่าที่เคยบันทึกไว้ไม่ได้ ตรวจ กม. และค่าปรับเองก่อนบันทึก'; return; }
   if (!P || P.id !== pid) return; saved = r;
-  if (apply && r.set) { const no = S.set.no; if (!S.touched) { S.set = { ...fresh(), no }; form(); draw(); $('kept').textContent = 'เติม กม. ค่าปรับ และค่าตั้งจากที่บันทึกครั้งล่าสุดของโครงการนี้แล้ว แก้ได้'; } else $('kept').textContent = 'โครงการนี้มีค่าที่เคยบันทึกไว้ แต่คุณแก้ค่าบนหน้านี้แล้ว จึงไม่ได้เติมทับ'; }
+  if (apply && r.set) { const no = S.set.no; if (!S.touched) { S.set = { ...fresh(), no }; stale(); form(); draw(); $('kept').textContent = 'เติม กม. ค่าปรับ และค่าตั้งจากที่บันทึกครั้งล่าสุดของโครงการนี้แล้ว แก้ได้'; } else $('kept').textContent = 'โครงการนี้มีค่าที่เคยบันทึกไว้ แต่คุณแก้ค่าบนหน้านี้แล้ว จึงไม่ได้เติมทับ'; }
   $('old').hidden = !r.rows.length;
   $('oldT').innerHTML = '<thead><tr><th>ฝั่ง</th><th>รหัสการวัด</th><th>วันที่วัด</th><th>IRI</th><th>ผล</th><th>ผู้บันทึก</th><th>บันทึกเมื่อ</th></tr></thead><tbody>' + r.rows.slice().reverse().map(q => `<tr><td>${esc(q.side)}</td><td>${esc(q.survey)}</td><td>${esc(q.date)}</td><td><b>${q.avg === '' ? '–' : f2(+q.avg)}</b></td><td>${q.result === 'ผ่าน' ? chip(true) : q.result === 'ไม่ผ่าน' ? chip(false) : `<span class="chip oth">${esc(q.result || '–')}</span>`}</td><td>${esc(q.by)}</td><td>${esc(q.ts)}</td></tr>`).join('') + '</tbody>';
 }
 const rowsObj = ([h, ...r]) => r.map(q => Object.fromEntries(h.map((k, i) => [k, q[i]])));
 async function saveSheet(replace) {
-  if (busy || !P || !S.files.length || document.querySelector('#ready .msg')) return;
+  if (busy || !P || !S.files.length || !S.done || document.querySelector('#ready .msg')) return;
   const pid = P.id, t = eff(), R = run(), set = Object.fromEntries(KEEP.map(k => [k, S.set[k]]));
   if (S.files.length === 1) { const o = S.files[0].lane === 'LT' ? 'rt' : 'lt'; if (set[o] === null && saved?.set) set[o] = saved.set[o] ?? null; }
   busy = true; $('bSave').disabled = true; $('dup').hidden = true; $('saveMsg').style.color = ''; $('saveMsg').textContent = 'กำลังบันทึก…';
