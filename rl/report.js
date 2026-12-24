@@ -31,7 +31,7 @@
       if (sd.length > 1 || sd[0]) sd.forEach(x => rows.push(row((mixed ? short(s) : color(s)) + ' ' + side(x), Q.filter(p => (p.side || '') === x), s, x))); rows.push({ ...row('รวม' + s, Q, s), total: true }); }
     const dates = [...new Set(P.map(p => p.date).filter(Boolean))].sort(), all = row('รวมทั้งหมด', P), other = all.n - all.pass - all.fail, diff = P.filter(p => p.old && p.old !== p.res).length, src = [...new Set(crit.flatMap(c => [c.rl, c.qd]).filter(Boolean).map(c => c.src.replace(/\s*ข้อ\s*[\d.]+\s*$/, '').trim()).filter(Boolean))];
     const notes = ['จุดหนึ่งผ่านเมื่อค่าเฉลี่ยของจุดนั้น (X̄) ไม่ต่ำกว่าเกณฑ์ทั้ง RL และ Qd', ...src.map(s => 'เกณฑ์อ้างอิง: ' + s)];
-    if (P.some(p => Number(p.app) !== p.no)) notes.push('เลขจุดในรายงานเรียงต่อเนื่องใหม่เพราะมีจุดที่ถูกลบ เลขเดิมในแอปอยู่ในไฟล์ Excel แผ่นรายจุด');
+    if (P.some(p => Number(p.app) !== p.no)) notes.push('เลขจุดเรียงต่อเนื่องใหม่เพราะมีจุดที่ถูกลบ เลขเดิมในชีตอยู่ในไฟล์ Excel แผ่นรายจุด');
     if (other) notes.push(`มี ${other} จุดที่ยังตัดสินไม่ได้ เพราะไม่มีเกณฑ์หรือไม่มีค่า จึงไม่นับเป็นผ่านหรือไม่ผ่าน`);
     const part = P.filter(p => (p.res === 'ผ่าน' || p.res === 'ไม่ผ่าน') && (p.rl === null || p.qd === null)).length; if (part) notes.push(`มี ${part} จุดที่วัดมาค่าเดียว จึงตัดสินจากค่าที่มี`);
     if (diff) notes.push(`มี ${diff} จุดที่ผลในรายงานต่างจากผลที่บันทึกไว้ อาจเพราะเกณฑ์หรือค่าถูกแก้ภายหลัง รายงานนี้ใช้เกณฑ์ปัจจุบัน`);
@@ -98,7 +98,7 @@
     d.P.forEach((p, i) => { const q = i + 2, c = C[p.sub], a = `'สรุป'!${c.rl}`, b = `'สรุป'!${c.qd}`, G = `G${q}`, K = `H${q}`;
       const f = `IF(AND(OR(${G}="",${a}=""),OR(${K}="",${b}="")),"ไม่มีเกณฑ์",IF(AND(OR(${G}="",${a}="",${G}>=${a}),OR(${K}="",${b}="",${K}>=${b})),"ผ่าน","ไม่ผ่าน"))`;
       [p.no, day(p.date), p.time, side(p.side), p.sub, p.km, p.rl, p.qd, { formula: f, result: p.res }, p.temp, p.rh, p.lat, p.lng, p.reads, p.by, link(p.photo), link(p.line), p.note].forEach((v, j) => { const o = {}; if (j === 6 || j === 7) { o.font = { bold: true }; o.fmt = v !== null && dp(v) === 2 ? '0.00' : '0.0'; } if (j === 11 || j === 12) o.fmt = '0.000000'; if ([4, 13, 14, 17].includes(j)) o.align = left; if (v && v.hyperlink) o.font = { color: { argb: 'FF0563C1' }, underline: true }; put(T, T.getCell(q, j + 1).address, v, o); }); });
-    T.getColumn(19).width = 11; put(T, 'S1', 'เลขจุดในแอป', head); d.P.forEach((p, i) => put(T, 'S' + (i + 2), p.app));
+    T.getColumn(19).width = 11; put(T, 'S1', 'เลขจุดในชีต', head); d.P.forEach((p, i) => put(T, 'S' + (i + 2), p.app));
     const last = Math.max(2, d.P.length + 1), rng = c => `'รายจุด'!$${c}$2:$${c}$${last}`, cf = (ref, w) => w.addConditionalFormatting({ ref, rules: [['ไม่ผ่าน', 'B3261E', 'FBE6E4'], ['ผ่าน', '146B3C', 'E2F3E8']].map(([x, c, bg], i) => ({ type: 'cellIs', operator: 'equal', priority: i + 1, formulae: [`"${x}"`], style: { font: { color: { argb: 'FF' + c } }, fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FF' + bg } } } })) }); cf(`I2:I${last}`, T); T.autoFilter = `A1:S${last}`;
     // ตารางสรุป
     r++; wide(S, r++, 1, N, 'สรุปผลการตรวจวัด (หน่วย mcd/m²/lx)', { font: { bold: true }, box: false, align: left });

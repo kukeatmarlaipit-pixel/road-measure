@@ -641,7 +641,7 @@ function modal(title, bodyHtml, buttons) {
 const confirmBox = (title, msg, okLabel) => modal(title, '<p>' + esc(msg) + '</p>', [{ label: 'ยกเลิก', value: false }, { label: okLabel || 'ตกลง', value: true, primary: true }]);
 
 /* ---------- เชื่อมต่อ Apps Script หรือโหมดตัวอย่าง ---------- */
-const APP_VER = 12; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v12")
+const APP_VER = 13; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v13")
 const API_URL = ((window.APP_CONFIG || {}).API_URL || '').trim();   // ตั้งใน config.js (หน้าแอปบน GitHub Pages)
 const GAS = typeof google !== 'undefined' && google.script && google.script.run; // เปิดผ่านลิงก์ /exec
 const LIVE = !!(API_URL || GAS);
@@ -914,7 +914,7 @@ async function pumpSave() {
     if (c.linePhoto && !c.linePhotoUrl) { const r = await call('savePhoto', withCode({ dataUrl: c.linePhoto, topic: 'RL-line', pid: c.pid }), true); c.linePhotoUrl = r.photoUrl || ''; }
     const lineCol = feat('line-photo'); // API รุ่นเก่ายังไม่มีคอลัมน์รูปเส้นสี → แนบลิงก์ไว้ในหมายเหตุแทน
     const saved = await call('saveMeasurement', withCode({ linePhoto: lineCol ? c.linePhotoUrl || '' : '', note: !lineCol && c.linePhotoUrl ? 'รูปเส้นสี: ' + c.linePhotoUrl : '', pid: c.pid, topic: 'RL', sub: rlSub(c), side: c.side, kmFrom: c.km, v1: Number(c.v1), v2: Number(c.v2), reads: readsTxt(c.readings), temp: c.temp, rh: c.rh, date: c.date, time: c.time, lat: c.lat, lng: c.lng, photoData: c.photoUrl ? '' : (c.photo || ''), photo: c.photoUrl || '', source: (!c.photo ? 'กรอกเอง' : c.edited ? 'ถ่ายรูปหน้าจอ (แก้ค่า)' : 'ถ่ายรูปหน้าจอ') + (c.lat !== '' ? ' · พิกัด' + (c.locSrc === 'พิกัดในรูปตอนถ่าย' ? 'จากรูป' : c.locSrc === 'มือถือตอนกดบันทึก' ? 'ตอนกดบันทึก' : 'ตอนถ่าย') : ''), force: c.force }), true);
-    c.status = 'saved'; c.point = saved.point; c.result = saved.result; c.msg = 'บันทึกแล้ว';
+    c.status = 'saved'; c.point = saved.point; c.sid = saved.id; c.result = saved.result; c.msg = 'บันทึกแล้ว';
     DB.del(c.cid); c.photo = c.photo ? toThumb(c.photo) : ''; c.linePhoto = c.linePhoto ? toThumb(c.linePhoto) : '';
     if (c.pid === S.pid) { S.meas.push(saved); renderRecent(); }
   } catch (e) {
@@ -926,12 +926,18 @@ async function pumpSave() {
   }
   saving = false; renderCard(c); renderQbar(); pumpSave();
 }
+/** เลขจุดสีตีเส้นที่แสดง: เรียงต่อเนื่องตามจุดที่ยังอยู่ (ลบแล้วจุดถัดไปเลื่อนมาแทน) ตรงกับในรายงาน · เลขในชีตไม่เปลี่ยน */
+function ptNo(m, id) {
+  if (m && m.topic !== 'RL') return m.point;
+  const l = S.meas.filter(x => x.topic === 'RL').sort((a, b) => (Number(a.point) || 0) - (Number(b.point) || 0)), i = l.findIndex(x => x.id === (m ? m.id : id));
+  return i < 0 ? '' : i + 1;
+}
 function feat(f) { return !!(S.boot && (S.boot.features || []).includes(f)); }
 function toThumb(d) { const i = new Image(); i.src = d; try { const cv = document.createElement('canvas'); cv.width = 112; cv.height = Math.round(112 * (i.height / i.width || 1.33)); cv.getContext('2d').drawImage(i, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.7); } catch (e) { return d; } }
 function stCls(c) { return c.status === 'saved' ? 'ok' : ['error', 'readfail', 'dup'].includes(c.status) ? 'bad' : c.status === 'ready' && (c.conf !== 'high' || c.blurry) ? 'warn' : ''; }
 function cardHtml(c) {
   const ev = cardEval(c), done = c.status === 'saved', busy = c.status === 'queued' || c.status === 'saving';
-  if (done) return '<article class="pt done" data-cid="' + c.cid + '">' + (c.photo ? '<img src="' + c.photo + '" alt="">' : '<span></span>') + '<div><div class="top"><b>จุดที่ ' + esc(c.point) + ' · ' + esc(sideTxt(c.side)) + ' · ' + esc(c.color) + (c.km ? ' · กม. ' + esc(fmtKm(parseKm(c.km))) : '') + '</b>' + chip(c.result) + '</div><div class="meta">X̄ RL ' + esc(fmtN(c.v1)) + ' · Qd ' + esc(fmtN(c.v2)) + (c.time ? ' · ' + esc(c.time) : '') + (locTxt(c) ? ' · ' + esc(locTxt(c)) : '') + ' · ' + esc(c.msg) + '</div></div></article>';
+  if (done) return '<article class="pt done" data-cid="' + c.cid + '">' + (c.photo ? '<img src="' + c.photo + '" alt="">' : '<span></span>') + '<div><div class="top"><b>จุดที่ ' + esc(ptNo(null, c.sid) || c.point) + ' · ' + esc(sideTxt(c.side)) + ' · ' + esc(c.color) + (c.km ? ' · กม. ' + esc(fmtKm(parseKm(c.km))) : '') + '</b>' + chip(c.result) + '</div><div class="meta">X̄ RL ' + esc(fmtN(c.v1)) + ' · Qd ' + esc(fmtN(c.v2)) + (c.time ? ' · ' + esc(c.time) : '') + (locTxt(c) ? ' · ' + esc(locTxt(c)) : '') + ' · ' + esc(c.msg) + '</div></div></article>';
   const dis = busy ? ' disabled' : '';
   const seg = (cls, key, opts, val) => '<div class="seg ' + cls + '" role="group">' + opts.map(([v, l]) => '<button type="button" data-' + key + '="' + v + '" aria-pressed="' + (val === v) + '"' + dis + '>' + l + '</button>').join('') + '</div>';
   const shot = '<button type="button" class="shot' + (c.photo ? ' has' : '') + '" data-act="' + (c.photo ? 'zoom' : 'cam') + '"' + dis + ' aria-label="' + (c.photo ? 'ถ่ายรูปใหม่' : 'ถ่ายรูป') + '">' + (c.photo ? '<img src="' + c.photo + '" alt="รูปหน้าจอเครื่อง">' : '<span class="plus">+</span><span class="lbl">ถ่ายรูป</span>') + '</button>';
@@ -1201,7 +1207,7 @@ function renderRecent() {
   const list = S.meas.filter(m => m.topic === S.topic).slice().sort((a, b) => (Number(b.point) || 0) - (Number(a.point) || 0)).slice(0, 15);
   const isRL = S.topic === 'RL';
   $('recent').innerHTML = list.length ? '<table class="stack"><thead><tr><th>จุดที่</th><th>' + (isRL ? 'ฝั่ง · สี' : 'ประเภท · กม.') + '</th><th>ค่า</th><th>ผล</th><th>ผู้ตรวจวัด</th><th></th></tr></thead><tbody>' +
-    list.map(m => '<tr><td>' + esc(m.point) + '</td><td>' + (isRL ? esc(sideTxt(m.side) + ' · ' + m.sub + (m.kmFrom !== '' && m.kmFrom != null ? ' · กม. ' + fmtKm(m.kmFrom) : '')) : esc(m.sub + ' · ' + fmtKm(m.kmFrom) + (m.kmTo !== '' && m.kmTo != null ? '–' + fmtKm(m.kmTo) : ''))) + '</td><td>' + esc(fmtN(m.v1)) + (m.v2 !== '' && m.v2 != null ? ' / ' + esc(fmtN(m.v2)) : '') + '</td><td>' + chip(m.result) + '</td><td>' + esc(m.by) + '</td><td>' + (S.user && m.code === S.user.code ? '<button type="button" class="del" data-del="' + esc(m.id) + '">ลบ</button>' : '') + '</td></tr>').join('') + '</tbody></table>'
+    list.map(m => '<tr><td>' + esc(ptNo(m)) + '</td><td>' + (isRL ? esc(sideTxt(m.side) + ' · ' + m.sub + (m.kmFrom !== '' && m.kmFrom != null ? ' · กม. ' + fmtKm(m.kmFrom) : '')) : esc(m.sub + ' · ' + fmtKm(m.kmFrom) + (m.kmTo !== '' && m.kmTo != null ? '–' + fmtKm(m.kmTo) : ''))) + '</td><td>' + esc(fmtN(m.v1)) + (m.v2 !== '' && m.v2 != null ? ' / ' + esc(fmtN(m.v2)) : '') + '</td><td>' + chip(m.result) + '</td><td>' + esc(m.by) + '</td><td>' + (S.user && m.code === S.user.code ? '<button type="button" class="del" data-del="' + esc(m.id) + '">ลบ</button>' : '') + '</td></tr>').join('') + '</tbody></table>'
     : '<div class="empty">ยังไม่มีข้อมูล' + esc(TOPICS[S.topic].short) + 'ในโครงการนี้</div>';
 }
 
@@ -1346,7 +1352,7 @@ function renderMap() {
   const pts = S.meas.filter(m => m.lat !== '' && m.lng !== '' && m.lat != null && (S.mapTopic === 'ALL' || m.topic === S.mapTopic));
   pts.forEach(m => {
     const t = TOPICS[m.topic];
-    const html = '<b>' + esc(t.name) + ' · จุดที่ ' + esc(m.point) + '</b><br>' + esc(m.sub) + (m.side ? ' · ' + esc(sideTxt(m.side)) : '') + (m.kmFrom !== '' ? ' · กม. ' + esc(fmtKm(m.kmFrom)) : '') + '<br>' + esc(t.v1) + ' ' + esc(fmtN(m.v1, 3)) + (m.v2 !== '' ? ' · ' + esc(t.v2) + ' ' + esc(fmtN(m.v2)) : '') + '<br>' + esc(m.result) + ' — ' + esc(m.detail) + '<br>' + esc(m.date) + ' ' + esc(m.time || '') + ' · ' + esc(m.by) + (m.photo && m.photo !== 'demo' ? '<br><a href="' + esc(m.photo) + '" target="_blank" rel="noopener">ดูรูป</a>' : '') + (m.linePhoto && m.linePhoto !== 'demo' ? ' · <a href="' + esc(m.linePhoto) + '" target="_blank" rel="noopener">รูปเส้นสี</a>' : '');
+    const html = '<b>' + esc(t.name) + ' · จุดที่ ' + esc(ptNo(m)) + '</b><br>' + esc(m.sub) + (m.side ? ' · ' + esc(sideTxt(m.side)) : '') + (m.kmFrom !== '' ? ' · กม. ' + esc(fmtKm(m.kmFrom)) : '') + '<br>' + esc(t.v1) + ' ' + esc(fmtN(m.v1, 3)) + (m.v2 !== '' ? ' · ' + esc(t.v2) + ' ' + esc(fmtN(m.v2)) : '') + '<br>' + esc(m.result) + ' — ' + esc(m.detail) + '<br>' + esc(m.date) + ' ' + esc(m.time || '') + ' · ' + esc(m.by) + (m.photo && m.photo !== 'demo' ? '<br><a href="' + esc(m.photo) + '" target="_blank" rel="noopener">ดูรูป</a>' : '') + (m.linePhoto && m.linePhoto !== 'demo' ? ' · <a href="' + esc(m.linePhoto) + '" target="_blank" rel="noopener">รูปเส้นสี</a>' : '');
     L.circleMarker([m.lat, m.lng], { radius: 7, color: '#fff', weight: 1.5, fillColor: col(m.result), fillOpacity: .95 }).bindPopup(html).addTo(layer);
   });
   $('mCount').textContent = pts.length + ' จุดที่มีพิกัด จาก ' + S.meas.filter(m => S.mapTopic === 'ALL' || m.topic === S.mapTopic).length + ' จุด';
@@ -1373,14 +1379,14 @@ function renderReport() {
     '<div class="card"><h3>สรุปรายหัวข้อ</h3><div class="scroll"><table class="stack" id="tSum"><thead><tr><th>หัวข้อ</th><th>ประเภท</th><th>จุด</th><th>ผ่าน</th><th>ไม่ผ่าน</th><th>อื่น ๆ</th><th>ผ่าน %</th><th>เฉลี่ย</th><th>ต่ำสุด</th><th>สูงสุด</th><th>หน่วย</th><th>เกณฑ์</th></tr></thead><tbody>' +
     (sum.length ? sum.map(s => { const t = TOPICS[s.topic], j = s.pass + s.fail; return '<tr><td>' + esc(t.short) + '</td><td>' + esc(s.sub) + '</td><td class="n">' + s.n + '</td><td class="n">' + s.pass + '</td><td class="n">' + s.fail + '</td><td class="n">' + s.other + '</td><td class="n">' + (j ? Math.round(s.pass / j * 100) + '%' : '–') + '</td><td class="n">' + esc(fmtN(s.avg)) + '</td><td class="n">' + esc(fmtN(s.min)) + '</td><td class="n">' + esc(fmtN(s.max)) + '</td><td>' + esc(t.u1) + '</td><td>' + esc(critText(s.topic, s.sub, p)) + '</td></tr>'; }).join('') : '<tr><td colspan="12" class="empty">ยังไม่มีข้อมูล</td></tr>') + '</tbody></table></div></div>' +
     (rl.length ? '<div class="card"><h3>จุดตรวจวัดสีตีเส้นทั้งหมด (' + rl.length + ' จุด)</h3><div class="scroll"><table class="stack" id="tRL"><thead><tr><th>จุดที่</th><th>ฝั่ง</th><th>กม.</th><th>สีเส้น</th><th>RL (X̄)</th><th>Qd (X̄)</th><th>ค่ารายครั้ง</th><th>อุณหภูมิ</th><th>วัน-เวลาบนเครื่อง</th><th>ผล</th><th>ผู้ตรวจวัด</th></tr></thead><tbody>' +
-      rl.map(m => '<tr><td>' + esc(m.point) + '</td><td>' + esc(sideTxt(m.side)) + '</td><td>' + esc(fmtKm(m.kmFrom)) + '</td><td>' + esc(m.sub) + '</td><td class="n">' + esc(fmtN(m.v1)) + '</td><td class="n">' + esc(fmtN(m.v2)) + '</td><td>' + esc(m.reads || '') + '</td><td class="n">' + esc(m.temp !== '' ? m.temp + ' °C' : '') + '</td><td>' + esc(m.date + ' ' + (m.time || '')) + '</td><td>' + esc(m.result) + '</td><td>' + esc(m.by) + '</td></tr>').join('') + '</tbody></table></div></div>' : '') +
+      rl.map(m => '<tr><td>' + esc(ptNo(m)) + '</td><td>' + esc(sideTxt(m.side)) + '</td><td>' + esc(fmtKm(m.kmFrom)) + '</td><td>' + esc(m.sub) + '</td><td class="n">' + esc(fmtN(m.v1)) + '</td><td class="n">' + esc(fmtN(m.v2)) + '</td><td>' + esc(m.reads || '') + '</td><td class="n">' + esc(m.temp !== '' ? m.temp + ' °C' : '') + '</td><td>' + esc(m.date + ' ' + (m.time || '')) + '</td><td>' + esc(m.result) + '</td><td>' + esc(m.by) + '</td></tr>').join('') + '</tbody></table></div></div>' : '') +
     '<div class="card"><h3>จุดที่ไม่ผ่านเกณฑ์ (' + fails.length + ' จุด)</h3><div class="scroll"><table class="stack" id="tFail"><thead><tr><th>หัวข้อ</th><th>จุดที่</th><th>ประเภท</th><th>ตำแหน่ง</th><th>ค่าที่วัด</th><th>รายละเอียด</th><th>วันที่</th></tr></thead><tbody>' +
-    (fails.length ? fails.map(m => '<tr><td>' + esc(TOPICS[m.topic].short) + '</td><td>' + esc(m.point) + '</td><td>' + esc(m.sub) + '</td><td>' + esc([sideTxt(m.side), m.kmFrom !== '' ? 'กม. ' + fmtKm(m.kmFrom) + (m.kmTo !== '' && m.kmTo != null ? '–' + fmtKm(m.kmTo) : '') : ''].filter(Boolean).join(' · ')) + '</td><td class="n">' + esc(fmtN(m.v1, 3)) + (m.v2 !== '' && m.v2 != null ? ' / ' + esc(fmtN(m.v2)) : '') + '</td><td>' + esc(m.detail) + '</td><td>' + esc(m.date) + '</td></tr>').join('') : '<tr><td colspan="7" class="empty">ไม่มีจุดที่ไม่ผ่าน</td></tr>') + '</tbody></table></div></div>' +
+    (fails.length ? fails.map(m => '<tr><td>' + esc(TOPICS[m.topic].short) + '</td><td>' + esc(ptNo(m)) + '</td><td>' + esc(m.sub) + '</td><td>' + esc([sideTxt(m.side), m.kmFrom !== '' ? 'กม. ' + fmtKm(m.kmFrom) + (m.kmTo !== '' && m.kmTo != null ? '–' + fmtKm(m.kmTo) : '') : ''].filter(Boolean).join(' · ')) + '</td><td class="n">' + esc(fmtN(m.v1, 3)) + (m.v2 !== '' && m.v2 != null ? ' / ' + esc(fmtN(m.v2)) : '') + '</td><td>' + esc(m.detail) + '</td><td>' + esc(m.date) + '</td></tr>').join('') : '<tr><td colspan="7" class="empty">ไม่มีจุดที่ไม่ผ่าน</td></tr>') + '</tbody></table></div></div>' +
     '<p class="hint">ผลผ่าน/ไม่ผ่านคำนวณตามเกณฑ์ในชีต "เกณฑ์" · พิมพ์จากแอป ' + esc(today()) + '</p>';
 }
 /* รายงานสรุปงานสะท้อนแสง (rl/report.js โหลดเมื่อกดใช้) */
 let rlLib = null;
-const rlLoad = () => globalThis.RLREPORT ? Promise.resolve() : rlLib = rlLib || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'rl/report.js?v=12'; s.onload = ok; s.onerror = () => { rlLib = null; s.remove(); no(new Error('โหลดตัวสร้างรายงานไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่')); }; document.head.append(s); });
+const rlLoad = () => globalThis.RLREPORT ? Promise.resolve() : rlLib = rlLib || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'rl/report.js?v=13'; s.onload = ok; s.onerror = () => { rlLib = null; s.remove(); no(new Error('โหลดตัวสร้างรายงานไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่')); }; document.head.append(s); });
 function saveFile(name, data) { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 /** โหลดรูปของจุดวัดทีละชุดผ่าน API (getPhotos) แล้วย่อ · คืน Map: ลิงก์ → {url,w,h} */
 const rlPics = new Map();
@@ -1477,8 +1483,8 @@ $('bGps').addEventListener('click', async () => { $('bGps').disabled = true; con
 $('recent').addEventListener('click', async e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
   const m = S.meas.find(x => x.id === b.dataset.del); if (!m) return;
-  if (!await confirmBox('ลบรายการนี้?', TOPICS[m.topic].short + ' จุดที่ ' + m.point + ' · ' + m.sub + ' · ค่า ' + fmtN(m.v1) + ' จะถูกลบออกจากชีต และย้อนกลับไม่ได้', 'ลบ')) return;
-  try { await guarded(() => call('deleteMeasurement', withCode({ id: m.id }))); S.meas = S.meas.filter(x => x.id !== m.id); renderRecent(); renderQbar(); toast('ลบแล้ว'); } catch (err) {}
+  if (!await confirmBox('ลบรายการนี้?', TOPICS[m.topic].short + ' จุดที่ ' + ptNo(m) + ' · ' + m.sub + ' · ค่า ' + fmtN(m.v1) + ' จะถูกลบออกจากชีต และย้อนกลับไม่ได้', 'ลบ')) return;
+  try { await guarded(() => call('deleteMeasurement', withCode({ id: m.id }))); S.meas = S.meas.filter(x => x.id !== m.id); S.cards = S.cards.filter(c => c.sid !== m.id); renderRecent(); renderCards(); renderQbar(); toast('ลบแล้ว'); } catch (err) {}
 });
 $('iTopic').addEventListener('change', () => { fillImpSubs(); renderMapping(true); });
 ['iSub', 'iUnit', 'iSkip'].forEach(id => $(id).addEventListener('change', renderImportPreview));
