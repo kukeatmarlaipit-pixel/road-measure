@@ -110,7 +110,7 @@ svg{display:block;width:100%;height:210px}svg text{font-size:13px;fill:var(--mut
 <script>
 {
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), f2 = v => v === null ? '–' : (Math.round(v * 100 + 1e-7) / 100).toFixed(2), nf = v => v.toLocaleString('en-US'), km = IRI.km;
-const base = { name: '', start: null, end: null, lt: null, rt: null, mode: 'lane', corr: 0, why: '', limit: 2.5, minQ: 90, no: '', p1: '', t1: '', p2: '', t2: '', xr: 10, cut: { b: true, t: true, g: true, x: true } };
+const base = { name: '', start: null, end: null, lt: null, rt: null, mode: 'wheel', corr: 0, why: '', limit: 2.5, minQ: 90, no: '', p1: '', t1: '', p2: '', t2: '', xr: 10, cut: { b: true, t: true, g: true, x: true } };
 let S = { files: [], set: { ...base }, filter: 'all', done: false }, P = null, user = null, saved = null;
 const save = () => {};
 const eff = () => IRI.effective(S.files, S.set);
@@ -122,6 +122,7 @@ function fresh() {
   if (P) Object.assign(o, { name: (P.hwy && P.hwy !== '-' ? 'ทล.' + P.hwy + ' ' : '') + P.name, limit: P.surface === 'คอนกรีต' ? 2.5 : 2, start: m(P.kmFrom), end: m(P.kmTo) });
   if (user) { o.p1 = user.name || ''; o.t1 = user.position || ''; }
   if (saved?.set) for (const k of KEEP) { const v = saved.set[k]; if (v == null) continue; if (k === 'cut') for (const c in o.cut) o.cut[c] = !!v[c]; else if (NUMS.includes(k)) { if (isFinite(v)) o[k] = Number(v); } else o[k] = String(v); }
+  if (o.mode === 'lane' && !(o.corr > 0)) o.mode = 'wheel'; // จำ LANE_IRI ไว้เฉพาะโครงการที่ใช้คู่กับค่าปรับขึ้น
   return o;
 }
 const KEEP = ['start', 'end', 'lt', 'rt', 'mode', 'corr', 'why', 'limit', 'minQ', 'xr', 'cut', 'p2', 't2'], NUMS = ['start', 'end', 'lt', 'rt', 'corr', 'limit', 'minQ', 'xr'];
@@ -152,6 +153,7 @@ function draw() {
     w.push(r.hold ? `<div class="msg err"><span><b>${f.lane}: ยังตัดสินผ่าน/ไม่ผ่านไม่ได้</b> เลเซอร์${no}ไม่มีข้อมูล LANE_IRI จึงเป็นครึ่งหนึ่งของค่าล้อ${has} ให้ใส่ค่าปรับขึ้นหรือใช้เฉพาะล้อที่ติดเลเซอร์</span><button data-wheel style="color:var(--ink)">ใช้ค่าล้อ${has}</button></div>` : `<div class="msg"><span><b>${f.lane}: เลเซอร์${no}ไม่มีข้อมูล</b> ${r.half ? `LANE_IRI ก่อนปรับเป็นครึ่งหนึ่งของค่าล้อ${has}` : `ผลนี้มาจากล้อ${has}ข้างเดียว`}</span></div>`); });
   if (t.missing.length) w.push(`<div class="msg"><span><b>ยังไม่ได้กรอก กม. รอบล้อที่ 0 ของ ${t.missing.join(' และ ')}</b> ค่านี้จึงคิดจากทั้งไฟล์ ยังไม่ได้ตัดตาม กม. โครงการ และ กม. ที่แสดงเป็นระยะชั่วคราว</span></div>`);
   if (t.range.length) w.push(`<div class="msg"><span><b>ยังไม่ได้กรอก${t.range.join(' และ ')}โครงการ</b> ค่าเฉลี่ยจึงคิดจากระยะที่วัดทั้งหมด อาจรวมถนนนอกโครงการ</span></div>`);
+  if (t.corr > 0 && R.some(x => x.r.one && !x.r.half)) w.push('<div class="msg"><span><b>ตรวจค่าปรับขึ้นอีกครั้ง</b> ผลนี้ใช้ค่าจากล้อที่ติดเลเซอร์โดยตรง ไม่ได้ถูกหารครึ่งแล้ว จึงไม่ต้องปรับขึ้นเพื่อชดเชยล้อที่ไม่ได้ติด</span></div>');
   R.filter(x => x.r.none).forEach(x => w.push(`<div class="msg err"><span><b>${x.f.lane}: ไม่มีข้อมูลเลเซอร์ทั้งสองล้อ</b> คำนวณ IRI ไม่ได้</span></div>`));
   R.filter(x => x.r.badEvents.length).forEach(x => w.push(`<div class="msg"><span>${x.f.lane}: รหัสเข้า–ออกไม่ครบคู่ (${x.r.badEvents.join(', ')}) ช่วงที่ไม่ครบคู่ไม่ได้ถูกตัด</span></div>`));
   if (g && S.set.rt !== null && Math.abs(dz0) > 60) w.push(`<div class="msg"><span><b>กม. ของ LT กับ RT ไม่สอดคล้องกันราว ${nf(Math.abs(dz0))} ม.</b> ดูจากสะพาน ${g.bridges} แห่งที่ควรอยู่ตำแหน่งเดียวกัน ยังบอกไม่ได้ว่าฝั่งไหนผิด ให้ยืนยันกับผู้ตรวจวัด</span></div>`);
