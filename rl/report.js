@@ -33,19 +33,20 @@
     const notes = ['จุดหนึ่งผ่านเมื่อค่าเฉลี่ยของจุดนั้น (X̄) ไม่ต่ำกว่าเกณฑ์ทั้ง RL และ Qd', ...src.map(s => 'เกณฑ์อ้างอิง: ' + s)];
     if (other) notes.push(`มี ${other} จุดที่ยังตัดสินไม่ได้ เพราะไม่มีเกณฑ์หรือไม่มีค่า จึงไม่นับเป็นผ่านหรือไม่ผ่าน`);
     const part = P.filter(p => (p.res === 'ผ่าน' || p.res === 'ไม่ผ่าน') && (p.rl === null || p.qd === null)).length; if (part) notes.push(`มี ${part} จุดที่วัดมาค่าเดียว จึงตัดสินจากค่าที่มี`);
-    if (diff) notes.push(`มี ${diff} จุดที่ผลในรายงานต่างจากผลที่บันทึกไว้ เพราะเกณฑ์ถูกแก้ภายหลัง รายงานนี้ใช้เกณฑ์ปัจจุบัน`);
+    if (diff) notes.push(`มี ${diff} จุดที่ผลในรายงานต่างจากผลที่บันทึกไว้ อาจเพราะเกณฑ์หรือค่าถูกแก้ภายหลัง รายงานนี้ใช้เกณฑ์ปัจจุบัน`);
     if (o.drafts) notes.push(`ยังมี ${o.drafts} จุดในเครื่องที่ยังไม่ได้บันทึก จึงไม่รวมในรายงานนี้`);
     if (o.stale) notes.push('โหลดข้อมูลล่าสุดจากชีตไม่ได้ รายงานนี้ใช้ข้อมูลที่มีอยู่ในเครื่อง');
     const p = o.proj, kf = o.km(p.kmFrom), kt = o.km(p.kmTo), t = o.opt, w = v => has(v) && v !== '-' ? String(v) : '';
     const info = [['โครงการ', (w(p.hwy) ? 'ทล.' + p.hwy + ' ' : '') + p.name, 1], ['ผู้รับจ้าง', w(p.contractor), 1], ['กม. โครงการ', [kf, kt].filter(Boolean).join(' – ')], ['ระยะทาง', num(p.length) !== null ? num(p.length).toLocaleString('en-US', { maximumFractionDigits: 3 }) + ' กม.' : ''],
       ['สำนัก', w(p.bureau)], ['จังหวัด', w(p.province)], ['นายช่าง', w(p.engineer)], ['ประเภทงาน', p.type === 'ระยะประกันผลงาน' || !p.type && p.rlPhase === 'ระยะประกัน' ? 'งานแล้วเสร็จ (ประกัน 2 ปี)' : 'งานระหว่างก่อสร้าง'],
-      ['วันที่วัด', dates.length > 1 ? `${day(dates[0])} – ${day(dates[dates.length - 1])}` : day(dates[0])], ['เครื่องมือวัด', t.tool], ['ผู้บันทึกข้อมูล', [...new Set(P.map(q => q.by).filter(Boolean))].join(', '), 1]];
+      ['วันที่วัด', dates.length > 1 ? `${day(dates[0])} – ${day(dates[dates.length - 1])}` : day(dates[0])], ['เครื่องมือวัด', t.tool], ['ผู้วัด/บันทึก', [...new Set(P.map(q => q.by).filter(Boolean))].join(', '), 1]];
     return { P, crit, rows, all, other, notes, info, t, name: p.name, printed: day(o.today), mixed };
   }
   const TITLE = 'รายงานสรุปผลการตรวจวัดค่าการสะท้อนแสงของสีตีเส้นจราจร', ORG = 'กลุ่มประเมินผล สำนักมาตรฐานและประเมินผล กรมทางหลวง', DECIDE = ['ผ่าน', 'ไม่ผ่าน', 'แก้ไขแล้ววัดซ้ำ'];
   const signs = t => [['ผู้ตรวจวัด', t.p1, t.t1], ['ผู้ตรวจสอบ', t.p2, t.t2]], subTxt = (d, s) => d.mixed ? short(s) : color(s), pos = p => p.lat === null || p.lng === null ? '' : `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
   const why = (d, p) => { const c = d.crit.find(q => q.sub === p.sub); return [['RL', p.rl, c.rl], ['Qd', p.qd, c.qd]].filter(q => q[1] !== null && q[2] && q[1] < q[2].v).map(([a, v, l]) => `${a} ${val(Math.round((l.v - v) * 100) / 100)}`).join(', '); };
-  const INK = { 'สีขาว': '#5b6b7a', 'สีเหลือง': '#d99a00' }, ink = s => INK[color(s)] || '#5b6b7a';
+  const INK = { 'สีขาว': '#5b6b7a', 'สีเหลือง': '#d99a00', 'สีขาว (ตรวจรับ)': '#2f7fd1', 'สีเหลือง (ตรวจรับ)': '#8a5a00' }; let two = false; // two = โครงการมีทั้งเกณฑ์ตรวจรับและระยะประกัน จึงแยกสีจุด
+  const ink = s => two && INK[s] || INK[color(s)] || '#5b6b7a';
 
   // กราฟค่ารายจุด หนึ่งตัวชี้วัด พร้อมเส้นเกณฑ์ของแต่ละสี
   function plot(g, x, y, w, h, d, k, title, px) {
@@ -66,6 +67,7 @@
   }
 
   async function excel(d) {
+    two = d.mixed;
     const X = await lib('ExcelJS'); await fonts(); const lg = await logo(), wb = new X.Workbook(), F = { name: 'Tahoma', size: 10 }, thin = { style: 'thin', color: { argb: 'FFBFBFBF' } }, box = { top: thin, bottom: thin, left: thin, right: thin };
     const mid = { horizontal: 'center', vertical: 'middle', wrapText: true }, left = { horizontal: 'left', vertical: 'middle', wrapText: true };
     const put = (w, a, v, o = {}) => { const c = w.getCell(a); c.value = v; c.font = { ...F, ...o.font }; if (o.fill) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + o.fill } }; if (o.fmt) c.numFmt = o.fmt; if (o.box !== false) c.border = box; c.alignment = o.align || mid; return c; };
@@ -77,11 +79,11 @@
     const lab = { font: { bold: true }, align: left, fill: 'F1F1EC' }; let half = false;
     d.info.forEach(([a, v, full], i) => { if (full) { if (half) { wide(S, r, 8, N, '', {}); r++; half = false; } put(S, 'A' + r, a, lab); wide(S, r, 2, N, v || '–', { align: left }); if (String(v).length > 85) S.getRow(r).height = 15 * Math.ceil(String(v).length / 85); r++; }
       else if (!half) { put(S, 'A' + r, a, lab); wide(S, r, 2, 6, v || '–', { align: left }); half = true; } else { wide(S, r, 7, 8, a, lab); wide(S, r, 9, N, v || '–', { align: left }); r++; half = false; } });
-    r++; wide(S, r++, 1, N, 'เกณฑ์ที่ใช้ตัดสิน (ช่องสีเหลืองแก้ได้ ผลในไฟล์คำนวณใหม่เอง)', { font: { bold: true }, box: false, align: left });
+    r++; wide(S, r++, 1, N, 'เกณฑ์ที่ใช้ตัดสิน (ช่องสีเหลืองแก้ได้ ตารางคำนวณใหม่เอง แต่กราฟและหมายเหตุไม่เปลี่ยนตาม)', { font: { bold: true }, box: false, align: left });
     put(S, 'A' + r, 'สีเส้น', head); wide(S, r, 2, 3, 'RL ไม่ต่ำกว่า', head); wide(S, r, 4, 5, 'Qd ไม่ต่ำกว่า', head); wide(S, r, 6, 7, 'หน่วย', head); r++;
     const C = {}, inp = { fill: 'FFF2CC', font: { color: { argb: 'FF0000FF' } }, fmt: '0.##' }; d.crit.forEach(c => { put(S, 'A' + r, c.sub, { align: left }); wide(S, r, 2, 3, c.rl ? c.rl.v : null, { ...inp, fmt: 'General' }); wide(S, r, 4, 5, c.qd ? c.qd.v : null, { ...inp, fmt: 'General' }); wide(S, r, 6, 7, 'mcd/m²/lx'); C[c.sub] = { rl: `$B$${r}`, qd: `$D$${r}` }; r++; });
     // แผ่นรายจุด
-    const H = ['จุดที่', 'วันที่วัด', 'เวลา', 'ฝั่ง', 'สีเส้น', 'กม.', 'RL', 'Qd', 'ผล', 'อุณหภูมิ (°C)', 'ความชื้น (%)', 'ละติจูด', 'ลองจิจูด', 'ค่ารายครั้ง (RL/Qd)', 'ผู้ตรวจวัด', 'รูปหน้าจอเครื่อง', 'รูปเส้นสี', 'หมายเหตุ'];
+    const H = ['จุดที่', 'วันที่วัด', 'เวลา', 'ฝั่ง', 'สีเส้น', 'กม.', 'RL', 'Qd', 'ผล', 'อุณหภูมิ (°C)', 'ความชื้น (%)', 'ละติจูด', 'ลองจิจูด', 'ค่ารายครั้ง (RL/Qd)', 'ผู้วัด/บันทึก', 'รูปหน้าจอเครื่อง', 'รูปเส้นสี', 'หมายเหตุ'];
     T.columns = [7, 13, 8, 11, 21, 12, 9, 9, 11, 11, 11, 12, 12, 34, 24, 13, 11, 24].map(width => ({ width })); H.forEach((h, i) => put(T, T.getCell(1, i + 1).address, h, head)); T.getRow(1).height = 30;
     const link = u => /^https?:/i.test(u) ? { text: 'เปิดรูป', hyperlink: u } : '';
     d.P.forEach((p, i) => { const q = i + 2, c = C[p.sub], a = `'สรุป'!${c.rl}`, b = `'สรุป'!${c.qd}`, G = `G${q}`, K = `H${q}`;
@@ -107,6 +109,7 @@
   }
 
   async function pdf(d) {
+    two = d.mixed;
     const { jsPDF } = await lib('jspdf'); await fonts(); const lg = await logo(), W = 1654, H = 2339, M = 120, IN = W - 2 * M, END = H - 110, pages = []; let g, y;
     const text = (s, x, yy, size = 27, o = {}) => { g.font = `${o.b ? 700 : 400} ${size}px Sarabun`; g.fillStyle = o.c || '#1b1c1d'; g.textAlign = o.a || 'left'; g.textBaseline = 'alphabetic'; g.fillText(s, x, yy); };
     const seg = s => root.Intl?.Segmenter ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(s)].map(q => q.segment) : s.split(/(?<= )/);

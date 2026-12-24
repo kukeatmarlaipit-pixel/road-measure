@@ -1387,7 +1387,7 @@ async function rlReport() {
   const key = 'rlrep:' + p.id, old = store.get(key, {}), all = store.get('rlrep', {}), u = S.user || {};
   const o = { no: '', tool: 'Zehntner ZRM 6014 RL-Qd', p1: u.name || '', t1: u.position || '', p2: '', t2: '', cm: '', ...all, ...old };
   const f = (id, label, wide) => '<label' + (wide ? ' class="wide"' : '') + '>' + label + '<input id="rr_' + id + '" value="' + esc(o[id]) + '" autocomplete="off"></label>';
-  const n = S.meas.filter(m => m.topic === 'RL').length, drafts = S.cards.filter(c => c.pid === p.id && c.status !== 'saved' && c.status !== 'empty').length;
+  const n = S.meas.filter(m => m.topic === 'RL').length, left = () => S.cards.filter(c => c.pid === p.id && c.status !== 'saved' && c.status !== 'empty').length, drafts = left();
   const done = modal('รายงานสรุปงานสะท้อนแสง', '<p class="hint" style="margin-top:0">' + esc(p.name) + ' · <span id="rrN">' + n + '</span> จุด · ช่องที่เว้นว่างจะเป็นเส้นจุดให้เขียนเอง</p>' + (drafts ? '<p class="hint"><b>ยังมี ' + drafts + ' จุดที่ยังไม่ได้บันทึก จะไม่อยู่ในรายงาน</b></p>' : '') +
     '<details><summary style="cursor:pointer;padding:10px 0"><b>กรอกเลขที่ ชื่อผู้ตรวจ และความเห็น</b> (ไม่บังคับ)</summary><div class="grid">' + f('no', 'เลขที่รายงาน') + f('tool', 'เครื่องมือวัด') + f('p1', 'ผู้ตรวจวัด') + f('t1', 'ตำแหน่งผู้ตรวจวัด') + f('p2', 'ผู้ตรวจสอบ') + f('t2', 'ตำแหน่งผู้ตรวจสอบ') + f('cm', 'ความเห็น', 1) + '</div></details>' +
     '<div class="row" style="flex-wrap:wrap;margin-top:16px"><button type="button" class="primary" id="rrX">โหลด Excel</button><button type="button" class="primary" id="rrP">โหลด PDF</button></div><p class="hint" id="rrMsg" role="status"></p>', [{ label: 'ปิด', value: true }]);
@@ -1401,7 +1401,7 @@ async function rlReport() {
     try {
       await rlLoad(); let meas = S.meas, stale = false;
       try { meas = await call('getMeasurements', p.id, true); if (S.pid === p.id) { S.meas = meas; renderRecent(); } } catch (e) { stale = true; }
-      const d = RLREPORT.build({ proj: p, meas, crits: crits(), evaluate: evaluateOne, km: fmtKm, opt, today: today(), drafts, stale });
+      const d = RLREPORT.build({ proj: p, meas, crits: crits(), evaluate: evaluateOne, km: fmtKm, opt, today: today(), drafts: left(), stale });
       if (!d.P.length) throw new Error('ยังไม่มีจุดวัดในโครงการนี้');
       if ($('rrN')) $('rrN').textContent = d.P.length;
       const name = RLREPORT.name(d, ext); saveFile(name, await (ext === 'pdf' ? RLREPORT.pdf(d) : RLREPORT.excel(d))); say('สร้างแล้ว: ' + name);
