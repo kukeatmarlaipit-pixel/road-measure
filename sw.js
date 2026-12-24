@@ -1,9 +1,9 @@
 // Service worker: ทำให้ติดตั้งแอปได้ และเปิดหน้าแอปได้แม้สัญญาณอ่อน
 // ข้อมูลการวัดโหลดจาก Google ทุกครั้ง · จุดที่ยังไม่ได้ส่งเก็บในเครื่อง (IndexedDB) จนกว่าจะส่งสำเร็จ
 // เมื่อแก้ไฟล์แอป ให้เปลี่ยนเลขเวอร์ชันด้านล่าง ให้ตรงกับ APP_VER ใน index.html
-// และเลข ?v= ของไฟล์ iri/*.js ทั้งในรายการนี้และใน iri/index.html
-const VERSION = "roadcheck-v11";
-const SHELL = ["./", "index.html", "config.js", "iri/index.html", "iri/calc.js?v=11", "iri/report.js?v=11", "iri/mdb.js?v=11", "manifest.webmanifest",
+// และเลข ?v= ของไฟล์ iri/*.js และ rl/report.js ทั้งในรายการนี้ ใน iri/index.html และใน index.html
+const VERSION = "roadcheck-v12";
+const SHELL = ["./", "index.html", "config.js", "iri/index.html", "iri/calc.js?v=12", "iri/report.js?v=12", "iri/mdb.js?v=12", "rl/report.js?v=12", "manifest.webmanifest",
   "icons/logo.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
 const CDN = ["fonts.googleapis.com", "fonts.gstatic.com", "cdnjs.cloudflare.com", "cdn.jsdelivr.net"];
 

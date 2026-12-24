@@ -185,7 +185,7 @@ h2{font-size:clamp(22px,4vw,30px);margin-bottom:12px}h3{font-size:18px;margin:4p
     <button class="primary" id="bSave" type="submit">บันทึก</button>
   </form>
 
-  <h3 id="recentH">บันทึกแล้วในโครงการนี้</h3>
+  <div class="row" style="justify-content:space-between;flex-wrap:wrap;margin:18px 0 10px"><h3 id="recentH" style="margin:0">บันทึกแล้วในโครงการนี้</h3><button type="button" id="bRl" hidden>ดาวน์โหลดรายงานสรุป</button></div>
   <div class="card scroll" id="recent"></div>
 </section>
 
@@ -236,6 +236,7 @@ h2{font-size:clamp(22px,4vw,30px);margin-bottom:12px}h3{font-size:18px;margin:4p
   <style>.rhead{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:6px 18px;font-size:15px}.rhead span{color:var(--mut)}
   @media print{header,nav,.demo,.noprint,#v-record,#v-import,#v-dash,#v-map,#v-crit{display:none!important}body{background:#fff;color:#000}.card{border:0;padding:0}main{padding:0}}</style>
   <div class="row noprint" style="justify-content:flex-end;flex-wrap:wrap;margin-bottom:12px">
+    <button type="button" id="bRl2" hidden>รายงานสะท้อนแสง (Excel / PDF)</button>
     <button type="button" id="bCopy">คัดลอกตาราง (วางใน Excel/Word)</button>
     <button type="button" id="bPrint" class="primary">พิมพ์ / บันทึก PDF</button>
   </div>
@@ -640,7 +641,7 @@ function modal(title, bodyHtml, buttons) {
 const confirmBox = (title, msg, okLabel) => modal(title, '<p>' + esc(msg) + '</p>', [{ label: 'ยกเลิก', value: false }, { label: okLabel || 'ตกลง', value: true, primary: true }]);
 
 /* ---------- เชื่อมต่อ Apps Script หรือโหมดตัวอย่าง ---------- */
-const APP_VER = 11; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v11")
+const APP_VER = 12; // หน้าแอปบน GitHub Pages: ต้องตรงกับ VERSION ใน sw.js ("roadcheck-v12")
 const API_URL = ((window.APP_CONFIG || {}).API_URL || '').trim();   // ตั้งใน config.js (หน้าแอปบน GitHub Pages)
 const GAS = typeof google !== 'undefined' && google.script && google.script.run; // เปิดผ่านลิงก์ /exec
 const LIVE = !!(API_URL || GAS);
@@ -1196,6 +1197,7 @@ async function saveRecord(e) {
   } catch (err) {} finally { $('bSave').disabled = false; }
 }
 function renderRecent() {
+  $('bRl').hidden = S.topic !== 'RL' || !S.meas.some(m => m.topic === 'RL');
   const list = S.meas.filter(m => m.topic === S.topic).slice().sort((a, b) => (Number(b.point) || 0) - (Number(a.point) || 0)).slice(0, 15);
   const isRL = S.topic === 'RL';
   $('recent').innerHTML = list.length ? '<table class="stack"><thead><tr><th>จุดที่</th><th>' + (isRL ? 'ฝั่ง · สี' : 'ประเภท · กม.') + '</th><th>ค่า</th><th>ผล</th><th>ผู้ตรวจวัด</th><th></th></tr></thead><tbody>' +
@@ -1362,7 +1364,8 @@ function critText(topic, sub, p) {
 }
 function renderReport() {
   const p = proj();
-  if (!p) { $('report').innerHTML = '<div class="empty">เลือกโครงการก่อน</div>'; return; }
+  if (!p) { $('bRl2').hidden = true; $('report').innerHTML = '<div class="empty">เลือกโครงการก่อน</div>'; return; }
+  $('bRl2').hidden = !S.meas.some(m => m.topic === 'RL');
   const sum = summarize(S.meas), fails = S.meas.filter(m => m.result === 'ไม่ผ่าน'), rl = S.meas.filter(m => m.topic === 'RL');
   const dates = S.meas.map(m => m.date).filter(Boolean).sort(), people = [...new Set(S.meas.map(m => m.by).filter(Boolean))];
   const kv = [['ทริป', p.trip], ['ลำดับ', p.seq], ['ทล.', p.hwy], ['สำนัก', p.bureau], ['ผู้รับจ้าง', p.contractor], ['ช่วง กม.', fmtKm(p.kmFrom) + (p.kmTo !== '' ? ' – ' + fmtKm(p.kmTo) : '')], ['ระยะทางรวม', p.length !== '' ? fmtN(p.length, 3) + ' กม.' : ''], ['จังหวัด / เขต / ภาค', [p.province, p.district, p.region].filter(Boolean).join(' / ')], ['นายช่าง', p.engineer], ['% ผลงาน', p.progress !== '' ? fmtN(p.progress) + '%' + (p.progressDate ? ' (ณ ' + p.progressDate + ')' : '') : ''], ['เกณฑ์สีตีเส้น', phase()], ['ช่วงวันที่วัด', dates.length ? dates[0] + (dates[0] !== dates[dates.length - 1] ? ' ถึง ' + dates[dates.length - 1] : '') : ''], ['ผู้ตรวจวัด', people.join(', ')]];
@@ -1374,6 +1377,38 @@ function renderReport() {
     '<div class="card"><h3>จุดที่ไม่ผ่านเกณฑ์ (' + fails.length + ' จุด)</h3><div class="scroll"><table class="stack" id="tFail"><thead><tr><th>หัวข้อ</th><th>จุดที่</th><th>ประเภท</th><th>ตำแหน่ง</th><th>ค่าที่วัด</th><th>รายละเอียด</th><th>วันที่</th></tr></thead><tbody>' +
     (fails.length ? fails.map(m => '<tr><td>' + esc(TOPICS[m.topic].short) + '</td><td>' + esc(m.point) + '</td><td>' + esc(m.sub) + '</td><td>' + esc([sideTxt(m.side), m.kmFrom !== '' ? 'กม. ' + fmtKm(m.kmFrom) + (m.kmTo !== '' && m.kmTo != null ? '–' + fmtKm(m.kmTo) : '') : ''].filter(Boolean).join(' · ')) + '</td><td class="n">' + esc(fmtN(m.v1, 3)) + (m.v2 !== '' && m.v2 != null ? ' / ' + esc(fmtN(m.v2)) : '') + '</td><td>' + esc(m.detail) + '</td><td>' + esc(m.date) + '</td></tr>').join('') : '<tr><td colspan="7" class="empty">ไม่มีจุดที่ไม่ผ่าน</td></tr>') + '</tbody></table></div></div>' +
     '<p class="hint">ผลผ่าน/ไม่ผ่านคำนวณตามเกณฑ์ในชีต "เกณฑ์" · พิมพ์จากแอป ' + esc(today()) + '</p>';
+}
+/* รายงานสรุปงานสะท้อนแสง (rl/report.js โหลดเมื่อกดใช้) */
+let rlLib = null;
+const rlLoad = () => globalThis.RLREPORT ? Promise.resolve() : rlLib = rlLib || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'rl/report.js?v=12'; s.onload = ok; s.onerror = () => { rlLib = null; s.remove(); no(new Error('โหลดตัวสร้างรายงานไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่')); }; document.head.append(s); });
+function saveFile(name, data) { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+async function rlReport() {
+  const p = proj(); if (!p) return;
+  const key = 'rlrep:' + p.id, old = store.get(key, {}), all = store.get('rlrep', {}), u = S.user || {};
+  const o = { no: '', tool: 'Zehntner ZRM 6014 RL-Qd', p1: u.name || '', t1: u.position || '', p2: '', t2: '', cm: '', ...all, ...old };
+  const f = (id, label, wide) => '<label' + (wide ? ' class="wide"' : '') + '>' + label + '<input id="rr_' + id + '" value="' + esc(o[id]) + '" autocomplete="off"></label>';
+  const n = S.meas.filter(m => m.topic === 'RL').length, drafts = S.cards.filter(c => c.pid === p.id && c.status !== 'saved' && c.status !== 'empty').length;
+  const done = modal('รายงานสรุปงานสะท้อนแสง', '<p class="hint" style="margin-top:0">' + esc(p.name) + ' · <span id="rrN">' + n + '</span> จุด · ช่องที่เว้นว่างจะเป็นเส้นจุดให้เขียนเอง</p>' + (drafts ? '<p class="hint"><b>ยังมี ' + drafts + ' จุดที่ยังไม่ได้บันทึก จะไม่อยู่ในรายงาน</b></p>' : '') +
+    '<details><summary style="cursor:pointer;padding:10px 0"><b>กรอกเลขที่ ชื่อผู้ตรวจ และความเห็น</b> (ไม่บังคับ)</summary><div class="grid">' + f('no', 'เลขที่รายงาน') + f('tool', 'เครื่องมือวัด') + f('p1', 'ผู้ตรวจวัด') + f('t1', 'ตำแหน่งผู้ตรวจวัด') + f('p2', 'ผู้ตรวจสอบ') + f('t2', 'ตำแหน่งผู้ตรวจสอบ') + f('cm', 'ความเห็น', 1) + '</div></details>' +
+    '<div class="row" style="flex-wrap:wrap;margin-top:16px"><button type="button" class="primary" id="rrX">โหลด Excel</button><button type="button" class="primary" id="rrP">โหลด PDF</button></div><p class="hint" id="rrMsg" role="status"></p>', [{ label: 'ปิด', value: true }]);
+  if (document.activeElement) document.activeElement.blur(); // ไม่ให้แป้นพิมพ์เด้งบังปุ่ม
+  rlLoad().then(() => RLREPORT.preload()).catch(() => {});
+  const make = async ext => {
+    const opt = {}; Object.keys(o).forEach(k => { const el = $('rr_' + k); if (el) opt[k] = el.value.trim(); });
+    store.set(key, { no: opt.no, cm: opt.cm }); store.set('rlrep', { tool: opt.tool, p2: opt.p2, t2: opt.t2 });
+    const say = t => { if ($('rrMsg')) $('rrMsg').textContent = t; }, dis = b => ['rrX', 'rrP'].forEach(i => { if ($(i)) $(i).disabled = b; });
+    dis(true); say('กำลังสร้างไฟล์…');
+    try {
+      await rlLoad(); let meas = S.meas, stale = false;
+      try { meas = await call('getMeasurements', p.id, true); if (S.pid === p.id) { S.meas = meas; renderRecent(); } } catch (e) { stale = true; }
+      const d = RLREPORT.build({ proj: p, meas, crits: crits(), evaluate: evaluateOne, km: fmtKm, opt, today: today(), drafts, stale });
+      if (!d.P.length) throw new Error('ยังไม่มีจุดวัดในโครงการนี้');
+      if ($('rrN')) $('rrN').textContent = d.P.length;
+      const name = RLREPORT.name(d, ext); saveFile(name, await (ext === 'pdf' ? RLREPORT.pdf(d) : RLREPORT.excel(d))); say('สร้างแล้ว: ' + name);
+    } catch (e) { say(errMsg(e)); } finally { dis(false); }
+  };
+  $('rrX').onclick = () => make('xlsx'); $('rrP').onclick = () => make('pdf');
+  await done;
 }
 const tableToTSV = id => { const t = $(id); return t ? [...t.rows].map(r => [...r.cells].map(c => c.textContent.replace(/\s+/g, ' ').trim()).join('\t')).join('\n') : ''; };
 
@@ -1438,6 +1473,7 @@ $('iMapGrid').addEventListener('change', e => { if (e.target.id === 'iHead') { S
 $('iPrev').addEventListener('click', e => { if (e.target.id === 'bImport') doImport(false); });
 $('dScope').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.dashScope = b.dataset.sc; $('dScope').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderDash().catch(() => {}); });
 $('mTopics').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.mapTopic = b.dataset.mt; renderMap(); } });
+$('bRl').addEventListener('click', rlReport); $('bRl2').addEventListener('click', rlReport);
 $('bPrint').addEventListener('click', () => { try { window.print(); } catch (e) { toast('เบราว์เซอร์นี้พิมพ์จากหน้านี้ไม่ได้', true); } });
 $('bCopy').addEventListener('click', async () => { const txt = ['สรุปรายหัวข้อ\n' + tableToTSV('tSum'), $('tRL') ? 'จุดตรวจวัดสีตีเส้น\n' + tableToTSV('tRL') : '', 'จุดที่ไม่ผ่านเกณฑ์\n' + tableToTSV('tFail')].filter(Boolean).join('\n\n'); try { await navigator.clipboard.writeText(txt); toast('คัดลอกแล้ว วางใน Excel หรือ Word ได้เลย'); } catch (e) { toast('คัดลอกไม่ได้ในเบราว์เซอร์นี้', true); } });
 $('bRecomp').addEventListener('click', async () => { try { const n = await guarded(() => call('recomputeAll', withCode({}))); await reloadBoot(); toast('คำนวณผลใหม่แล้ว ' + n + ' รายการ'); } catch (e) {} });
